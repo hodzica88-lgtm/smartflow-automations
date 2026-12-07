@@ -116,6 +116,7 @@ export default async function Home({
           <h1>{copy.heroTitle}</h1>
           <p className={styles.lead}>
             {copy.heroLead}
+            {market === "us" && " Built for plumbers, electricians, HVAC contractors, roofers, and other local service businesses."}
           </p>
 
           <div className={styles.actions}>
@@ -189,6 +190,33 @@ export default async function Home({
             : "Varnito konzentriert sich bewusst auf eine Aufgabe: Neue Kundenchancen sollen im Alltag nicht untergehen."}
         </p>
       </section>
+
+      {market === "us" && (
+        <section className={styles.section} aria-labelledby="automations-title">
+          <div className={styles.sectionHeading}>
+            <h2 id="automations-title">What Varnito does automatically</h2>
+          </div>
+
+          <div className={styles.realityGrid}>
+            <article className={styles.featureCard}>
+              <h3>Confirm new inquiries</h3>
+              <p>Send a confirmation when a customer submits a website inquiry, even when your team is busy.</p>
+            </article>
+            <article className={styles.featureCard}>
+              <h3>Follow up on unanswered inquiries</h3>
+              <p>Automatically follow up so open inquiries do not get forgotten.</p>
+            </article>
+            <article className={styles.featureCard}>
+              <h3>Send appointment reminders</h3>
+              <p>Remind customers about upcoming appointments to help reduce no-shows.</p>
+            </article>
+            <article className={styles.featureCard}>
+              <h3>Reconnect with past customers</h3>
+              <p>Automatically reach out to existing customers who have not been back in a while.</p>
+            </article>
+          </div>
+        </section>
+      )}
 
       <section className={styles.section} aria-labelledby="real-life-title">
         <div className={styles.sectionHeading}>
