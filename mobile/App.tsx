@@ -1,0 +1,584 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { StatusBar } from "expo-status-bar";
+
+import { AppTabs, type AppTab } from "@/components/AppTabs";
+import { Card, ScreenShell } from "@/components/ScreenShell";
+import { StatusPill } from "@/components/StatusPill";
+import { useAuthSession } from "@/hooks/useAuthSession";
+import { getCopy, type AppLanguage } from "@/lib/i18n";
+import { registerForPushNotifications } from "@/lib/notifications";
+import { fetchAppNotifications, fetchCurrentCompanyContext, fetchDashboardLeads, fetchTeamUsers, signInWithEmail, signOut } from "@/lib/supabase";
+import type { LeadStatus } from "@/lib/tenant";
+import type { AppNotification, LeadRecord } from "@/types";
+
+const leadStatuses: Record<LeadStatus, { label: string; tone: "neutral" | "success" | "warning" | "danger" }> = {
+  new: { label: "Neu", tone: "neutral" },
+  contacted: { label: "Kontaktiert", tone: "warning" },
+  successful: { label: "Erfolgreich", tone: "success" },
+  unsuccessful: { label: "Nicht erfolgreich", tone: "danger" },
+};
+
+const getLeadStatus = (status: LeadStatus, language: AppLanguage) => {
+  const langMap: Record<LeadStatus, string> = {
+    new: language === "de" ? "Neu" : "New",
+    contacted: language === "de" ? "Kontaktiert" : "Contacted",
+    successful: language === "de" ? "Erfolgreich" : "Successful",
+    unsuccessful: language === "de" ? "Nicht erfolgreich" : "Unsuccessful",
+  };
+
+  return langMap[status];
+};
+
+const formatFriendlyDate = (isoDate: string, language: AppLanguage) => {
+  const date = new Date(isoDate);
+
+  return new Intl.DateTimeFormat(language === "de" ? "de-DE" : "en-US", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+};
+
+const AppHeader = ({ language, onToggleLanguage }: { language: AppLanguage; onToggleLanguage: () => void }) => {
+  const copy = getCopy(language);
+
+  return (
+    <View style={styles.headerRow}>
+      <View>
+        <Text style={styles.companyName}>{copy.appName}</Text>
+        <Text style={styles.subtitle}>{copy.welcome}</Text>
+      </View>
+      <Pressable onPress={onToggleLanguage} style={styles.languageButton}>
+        <Text style={styles.languageText}>{language === "de" ? "EN" : "DE"}</Text>
+      </Pressable>
+    </View>
+  );
+};
+
+const DashboardScreen = ({ language }: { language: AppLanguage }) => {
+  const copy = getCopy(language);
+  const [leads, setLeads] = useState<LeadRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const run = async () => {
+      try {
+        const rows = await fetchDashboardLeads();
+        if (active) {
+          setLeads(rows);
+          setError(null);
+        }
+      } catch {
+        if (active) {
+          setError(language === "de" ? "Keine Lead-Daten verfügbar." : "No lead data is available.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [language]);
+
+  const metrics = [
+    { label: copy.openLeads, value: String(leads.length), tone: "neutral" },
+    { label: copy.contacted, value: String(leads.filter((lead) => lead.status === "contacted").length), tone: "warning" },
+    { label: copy.successful, value: String(leads.filter((lead) => lead.status === "successful").length), tone: "success" },
+    { label: copy.unsuccessful, value: String(leads.filter((lead) => lead.status === "unsuccessful").length), tone: "danger" },
+  ];
+
+  return (
+    <ScreenShell>
+      <AppHeader language={language} onToggleLanguage={() => undefined} />
+      <StatusPill label={copy.healthyStatus} tone="success" />
+      {loading ? (
+        <Card><Text style={styles.bodyText}>{language === "de" ? "Dashboard wird geladen…" : "Loading dashboard…"}</Text></Card>
+      ) : null}
+      {error ? <Card><Text style={styles.bodyText}>{error}</Text></Card> : null}
+      <View style={styles.metricGrid}>
+        {metrics.map((metric) => (
+          <Card key={metric.label} style={styles.metricCard}>
+            <Text style={styles.metricValue}>{metric.value}</Text>
+            <Text style={styles.metricLabel}>{metric.label}</Text>
+          </Card>
+        ))}
+      </View>
+      <Card>
+        <Text style={styles.sectionTitle}>{copy.appName}</Text>
+        <Text style={styles.bodyText}>
+          {language === "de"
+            ? "Das Dashboard greift auf die reale Varnito-Datenbasis des angemeldeten Unternehmens zu."
+            : "The dashboard reads from the real Varnito data for the signed-in company."}
+        </Text>
+      </Card>
+    </ScreenShell>
+  );
+};
+
+const LeadsScreen = ({ language }: { language: AppLanguage }) => {
+  const copy = getCopy(language);
+  const [leads, setLeads] = useState<LeadRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const run = async () => {
+      try {
+        const rows = await fetchDashboardLeads();
+        if (active) {
+          setLeads(rows);
+          setError(null);
+        }
+      } catch {
+        if (active) {
+          setError(language === "de" ? "Anfragen konnten nicht geladen werden." : "Could not load leads.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [language]);
+
+  return (
+    <ScreenShell>
+      <AppHeader language={language} onToggleLanguage={() => undefined} />
+      <Text style={styles.heading}>{copy.leads}</Text>
+      {loading ? <Card><Text style={styles.bodyText}>{language === "de" ? "Anfragen werden geladen…" : "Loading leads…"}</Text></Card> : null}
+      {error ? <Card><Text style={styles.bodyText}>{error}</Text></Card> : null}
+      <View style={styles.stack}>
+        {!loading && !error && leads.length === 0 ? <Card><Text style={styles.bodyText}>{copy.noData}</Text></Card> : null}
+        {leads.map((lead) => (
+          <Card key={lead.id}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardTitle}>{lead.name}</Text>
+              <StatusPill label={getLeadStatus(lead.status, language)} tone={leadStatuses[lead.status].tone} />
+            </View>
+            <Text style={styles.metaText}>{lead.type ?? "Anfrage"}</Text>
+            <Text style={styles.metaText}>{formatFriendlyDate(lead.createdAt, language)}</Text>
+          </Card>
+        ))}
+      </View>
+    </ScreenShell>
+  );
+};
+
+const NotificationsScreen = ({ language }: { language: AppLanguage }) => {
+  const copy = getCopy(language);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const run = async () => {
+      try {
+        const rows = await fetchAppNotifications();
+        if (active) {
+          setNotifications(rows);
+          setError(null);
+        }
+      } catch {
+        if (active) {
+          setError(language === "de" ? "Mitteilungen konnten nicht geladen werden." : "Could not load notifications.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [language]);
+
+  return (
+    <ScreenShell>
+      <AppHeader language={language} onToggleLanguage={() => undefined} />
+      <Text style={styles.heading}>{copy.notifications}</Text>
+      {loading ? <Card><Text style={styles.bodyText}>{language === "de" ? "Mitteilungen werden geladen…" : "Loading notifications…"}</Text></Card> : null}
+      {error ? <Card><Text style={styles.bodyText}>{error}</Text></Card> : null}
+      <View style={styles.stack}>
+        {!loading && !error && notifications.length === 0 ? <Card><Text style={styles.bodyText}>{copy.noData}</Text></Card> : null}
+        {notifications.map((notification) => (
+          <Card key={notification.id}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardTitle}>{notification.title}</Text>
+              <StatusPill label={notification.type.toUpperCase()} tone={notification.type === "success" ? "success" : notification.type === "warning" ? "warning" : notification.type === "alert" ? "danger" : "neutral"} />
+            </View>
+            <Text style={styles.bodyText}>{notification.message}</Text>
+            <Text style={styles.metaText}>{formatFriendlyDate(notification.createdAt, language)}</Text>
+          </Card>
+        ))}
+      </View>
+    </ScreenShell>
+  );
+};
+
+const TeamScreen = ({ language }: { language: AppLanguage }) => {
+  const copy = getCopy(language);
+  const [members, setMembers] = useState<Array<{ id: string; name: string; role: string; status: string }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const run = async () => {
+      try {
+        const rows = await fetchTeamUsers();
+        if (active) {
+          setMembers(rows);
+          setError(null);
+        }
+      } catch {
+        if (active) {
+          setError(language === "de" ? "Teamdaten konnten nicht geladen werden." : "Could not load team data.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [language]);
+
+  return (
+    <ScreenShell>
+      <AppHeader language={language} onToggleLanguage={() => undefined} />
+      <Text style={styles.heading}>{copy.teamMembers}</Text>
+      {loading ? <Card><Text style={styles.bodyText}>{language === "de" ? "Team wird geladen…" : "Loading team…"}</Text></Card> : null}
+      {error ? <Card><Text style={styles.bodyText}>{error}</Text></Card> : null}
+      <View style={styles.stack}>
+        {!loading && !error && members.length === 0 ? <Card><Text style={styles.bodyText}>{copy.noData}</Text></Card> : null}
+        {members.map((member) => (
+          <Card key={member.id}>
+            <Text style={styles.cardTitle}>{member.name}</Text>
+            <Text style={styles.metaText}>{member.role}</Text>
+            <StatusPill label={member.status} tone={member.status === "Aktiv" ? "success" : "warning"} />
+          </Card>
+        ))}
+      </View>
+    </ScreenShell>
+  );
+};
+
+const SettingsScreen = ({ language, onToggleLanguage, onSignOut }: { language: AppLanguage; onToggleLanguage: () => void; onSignOut: () => void }) => {
+  const copy = getCopy(language);
+
+  return (
+    <ScreenShell>
+      <AppHeader language={language} onToggleLanguage={onToggleLanguage} />
+      <Text style={styles.heading}>{copy.settings}</Text>
+      <Card>
+        <Text style={styles.sectionTitle}>{copy.language}</Text>
+        <Pressable onPress={onToggleLanguage} style={styles.primaryAction}>
+          <Text style={styles.primaryActionText}>{language === "de" ? "Deutsch / English" : "Deutsch / English"}</Text>
+        </Pressable>
+      </Card>
+      <Card>
+        <Pressable onPress={onSignOut} style={styles.dangerAction}>
+          <Text style={styles.primaryActionText}>{copy.signOut}</Text>
+        </Pressable>
+      </Card>
+    </ScreenShell>
+  );
+};
+
+export default function App() {
+  const { session, loading } = useAuthSession();
+  const [activeTab, setActiveTab] = useState<AppTab>("dashboard");
+  const [language, setLanguage] = useState<AppLanguage>("de");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    void registerForPushNotifications();
+  }, []);
+
+  const copy = useMemo(() => getCopy(language), [language]);
+
+  const handleToggleLanguage = () => {
+    setLanguage((current) => (current === "de" ? "en" : "de"));
+  };
+
+  const handleSignIn = async () => {
+    setSubmitting(true);
+
+    try {
+      const { error } = await signInWithEmail(email.trim(), password);
+
+      if (error) {
+        Alert.alert(copy.loginTitle, copy.connectHint);
+      }
+    } catch {
+      Alert.alert(copy.loginTitle, copy.connectHint);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+    } catch {
+      Alert.alert(copy.signOut, copy.connectHint);
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#0f172a" />
+        <Text style={styles.loadingText}>{copy.appName}</Text>
+      </View>
+    );
+  }
+
+  if (!session) {
+    return (
+      <ScreenShell>
+        <StatusBar style="dark" />
+        <View style={styles.authCardWrap}>
+          <Card style={styles.authCard}>
+            <Text style={styles.authTitle}>{copy.loginTitle}</Text>
+            <Text style={styles.authSubtitle}>{copy.loginSubtitle}</Text>
+            <TextInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              onChangeText={setEmail}
+              placeholder={copy.email}
+              style={styles.input}
+              value={email}
+            />
+            <TextInput
+              autoCapitalize="none"
+              autoCorrect={false}
+              onChangeText={setPassword}
+              placeholder={copy.password}
+              secureTextEntry
+              style={styles.input}
+              value={password}
+            />
+            <Pressable onPress={handleSignIn} style={styles.primaryAction} disabled={submitting}>
+              <Text style={styles.primaryActionText}>{submitting ? "…" : copy.signIn}</Text>
+            </Pressable>
+            <Text style={styles.helperText}>{copy.connectHint}</Text>
+          </Card>
+        </View>
+      </ScreenShell>
+    );
+  }
+
+  const renderedScreen = (() => {
+    switch (activeTab) {
+      case "dashboard":
+        return <DashboardScreen language={language} />;
+      case "leads":
+        return <LeadsScreen language={language} />;
+      case "notifications":
+        return <NotificationsScreen language={language} />;
+      case "team":
+        return <TeamScreen language={language} />;
+      default:
+        return <SettingsScreen language={language} onToggleLanguage={handleToggleLanguage} onSignOut={handleSignOut} />;
+    }
+  })();
+
+  return (
+    <>
+      <StatusBar style="dark" />
+      <View style={styles.appContainer}>
+        <View style={styles.tabWrapper}>
+          <AppTabs activeTab={activeTab} labels={{ dashboard: copy.dashboard, leads: copy.leads, notifications: copy.notifications, team: copy.team, settings: copy.settings }} onChange={setActiveTab} />
+        </View>
+        {renderedScreen}
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  appContainer: {
+    flex: 1,
+    backgroundColor: "#f5f7fb",
+  },
+  authCardWrap: {
+    flex: 1,
+    justifyContent: "center",
+    padding: 20,
+  },
+  authCard: {
+    gap: 14,
+  },
+  authTitle: {
+    fontSize: 28,
+    fontWeight: "800",
+    color: "#0f172a",
+  },
+  authSubtitle: {
+    fontSize: 14,
+    color: "#475569",
+  },
+  input: {
+    backgroundColor: "#f8fafc",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: "#dfe7f3",
+    fontSize: 16,
+    color: "#0f172a",
+  },
+  primaryAction: {
+    backgroundColor: "#0f172a",
+    borderRadius: 12,
+    alignItems: "center",
+    paddingVertical: 12,
+  },
+  dangerAction: {
+    backgroundColor: "#991b1b",
+    borderRadius: 12,
+    alignItems: "center",
+    paddingVertical: 12,
+  },
+  primaryActionText: {
+    color: "#ffffff",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  helperText: {
+    fontSize: 12,
+    color: "#475569",
+    lineHeight: 18,
+  },
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  companyName: {
+    fontSize: 26,
+    fontWeight: "800",
+    color: "#0f172a",
+  },
+  subtitle: {
+    fontSize: 12,
+    color: "#475569",
+  },
+  languageButton: {
+    backgroundColor: "#dbeafe",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  languageText: {
+    color: "#0f172a",
+    fontWeight: "700",
+  },
+  metricGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  metricCard: {
+    width: "48%",
+  },
+  metricValue: {
+    fontSize: 26,
+    fontWeight: "800",
+    color: "#0f172a",
+  },
+  metricLabel: {
+    marginTop: 6,
+    color: "#475569",
+    fontSize: 13,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#0f172a",
+  },
+  bodyText: {
+    color: "#475569",
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  heading: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: "#0f172a",
+  },
+  rowBetween: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#0f172a",
+    flexShrink: 1,
+  },
+  metaText: {
+    color: "#475569",
+    fontSize: 12,
+    marginTop: 8,
+  },
+  stack: {
+    gap: 12,
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#f5f7fb",
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: "#0f172a",
+    fontWeight: "700",
+  },
+  tabWrapper: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+});
