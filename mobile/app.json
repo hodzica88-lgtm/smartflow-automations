@@ -9,8 +9,17 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.varnito.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
+      }
     },
+    "plugins": [
+      "expo-notifications"
+    ],
     "android": {
       "package": "com.varnito.app",
       "adaptiveIcon": {
@@ -24,8 +33,11 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": [
-      "expo-router"
-    ]
+    "extra": {
+      "eas": {
+        "projectId": "ffcea744-f86d-4944-92c5-f7ceb81f7f06"
+      }
+    },
+    "owner": "hodzic-digital-services"
   }
 }
