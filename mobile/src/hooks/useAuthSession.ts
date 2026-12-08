@@ -7,15 +7,32 @@ import { supabase } from "@/lib/supabase";
 export const useAuthSession = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
 
     const loadSession = async () => {
       try {
-        const { data } = await supabase.auth.getSession();
-        if (mounted) {
+        const { data, error: sessionError } = await supabase.auth.getSession();
+
+        if (!mounted) {
+          return;
+        }
+
+        if (sessionError) {
+          console.warn("Session probe failed", sessionError);
+          setError("Die gespeicherte Sitzung konnte nicht überprüft werden.");
+          setSession(null);
+        } else {
+          setError(null);
           setSession(data.session ?? null);
+        }
+      } catch (sessionError) {
+        if (mounted) {
+          console.warn("Session init failed", sessionError);
+          setError("Die gespeicherte Sitzung konnte nicht überprüft werden.");
+          setSession(null);
         }
       } finally {
         if (mounted) {
@@ -24,12 +41,15 @@ export const useAuthSession = () => {
       }
     };
 
-    loadSession();
+    void loadSession();
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (mounted) {
-        setSession(nextSession ?? null);
+      if (!mounted) {
+        return;
       }
+
+      setSession(nextSession ?? null);
+      setError(null);
     });
 
     return () => {
@@ -38,5 +58,5 @@ export const useAuthSession = () => {
     };
   }, []);
 
-  return { session, loading };
+  return { session, loading, error };
 };

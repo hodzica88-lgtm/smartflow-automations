@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useMemo, useState } from "react";
 import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   ActivityIndicator,
   Alert,
   Pressable,
@@ -9,14 +12,26 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabs, type AppTab } from "@/components/AppTabs";
 import { Card, ScreenShell } from "@/components/ScreenShell";
 import { StatusPill } from "@/components/StatusPill";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { getCopy, type AppLanguage } from "@/lib/i18n";
-import { registerForPushNotifications } from "@/lib/notifications";
-import { fetchAppNotifications, fetchCurrentCompanyContext, fetchDashboardLeads, fetchTeamUsers, signInWithEmail, signOut } from "@/lib/supabase";
+import { clearStoredPushToken, registerForPushNotifications } from "@/lib/notifications";
+import {
+  fetchAppNotifications,
+  fetchCurrentCompanyContext,
+  fetchDashboardLeads,
+  fetchTeamUsers,
+  getCompanyAccessErrorMessage,
+  sendPasswordResetLink,
+  signInWithEmail,
+  signOut,
+  updatePassword,
+  type CompanyAccessState,
+} from "@/lib/supabase";
 import type { LeadStatus } from "@/lib/tenant";
 import type { AppNotification, LeadRecord } from "@/types";
 
@@ -80,9 +95,10 @@ const DashboardScreen = ({ language }: { language: AppLanguage }) => {
           setLeads(rows);
           setError(null);
         }
-      } catch {
+      } catch (caughtError) {
         if (active) {
-          setError(language === "de" ? "Keine Lead-Daten verfügbar." : "No lead data is available.");
+          const message = getCompanyAccessErrorMessage(caughtError, language);
+          setError(message);
         }
       } finally {
         if (active) {
@@ -148,9 +164,10 @@ const LeadsScreen = ({ language }: { language: AppLanguage }) => {
           setLeads(rows);
           setError(null);
         }
-      } catch {
+      } catch (error) {
         if (active) {
-          setError(language === "de" ? "Anfragen konnten nicht geladen werden." : "Could not load leads.");
+          const message = getCompanyAccessErrorMessage(error, language);
+          setError(message);
         }
       } finally {
         if (active) {
@@ -204,9 +221,10 @@ const NotificationsScreen = ({ language }: { language: AppLanguage }) => {
           setNotifications(rows);
           setError(null);
         }
-      } catch {
+      } catch (error) {
         if (active) {
-          setError(language === "de" ? "Mitteilungen konnten nicht geladen werden." : "Could not load notifications.");
+          const message = getCompanyAccessErrorMessage(error, language);
+          setError(message);
         }
       } finally {
         if (active) {
@@ -260,9 +278,9 @@ const TeamScreen = ({ language }: { language: AppLanguage }) => {
           setMembers(rows);
           setError(null);
         }
-      } catch {
+      } catch (error) {
         if (active) {
-          setError(language === "de" ? "Teamdaten konnten nicht geladen werden." : "Could not load team data.");
+          setError(getCompanyAccessErrorMessage(error, language));
         }
       } finally {
         if (active) {
@@ -319,17 +337,99 @@ const SettingsScreen = ({ language, onToggleLanguage, onSignOut }: { language: A
   );
 };
 
-export default function App() {
-  const { session, loading } = useAuthSession();
+const AppContent = () => {
+  const { session, loading, error: sessionError } = useAuthSession();
+  const logoutInProgress = useRef(false);
   const [activeTab, setActiveTab] = useState<AppTab>("dashboard");
   const [language, setLanguage] = useState<AppLanguage>("de");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const [companyAccessError, setCompanyAccessError] = useState<string | null>(null);
+  const [companyAccessState, setCompanyAccessState] = useState<CompanyAccessState | null>(null);
+  const [currentCompanyId, setCurrentCompanyId] = useState<string | null>(null);
+
+  const getStatusCopy = (state: CompanyAccessState | null) => {
+    switch (state) {
+      case "platform-owner":
+        return language === "de" ? "Plattformbetreiber: Zugriff freigeschaltet" : "Platform owner: access granted";
+      case "active-access":
+        return language === "de" ? "Zugang aktiviert" : "Access enabled";
+      case "blocked-access":
+        return language === "de" ? "Kein freigeschalteter Zugang" : "Access not unlocked";
+      case "technical-error":
+        return language === "de" ? "Technischer Ladefehler" : "Technical loading error";
+      default:
+        return null;
+    }
+  };
+
+  const getAccessErrorCopy = (state: CompanyAccessState | null) => {
+    switch (state) {
+      case "blocked-access":
+        return language === "de"
+          ? "Der Kunde hat aktuell keinen freigeschalteten Zugriff auf die App. Bitte prüfe die aktive Testphase oder das aktive Abonnement."
+          : "This customer currently has no unlocked app access. Please check the active trial or active subscription.";
+      case "technical-error":
+        return language === "de"
+          ? "Die Kundendaten konnten derzeit nicht geladen werden. Bitte versuche es später erneut."
+          : "The customer data could not be loaded at the moment. Please try again later.";
+      default:
+        return null;
+    }
+  };
+
 
   useEffect(() => {
-    void registerForPushNotifications();
-  }, []);
+    if (!session) {
+      setCompanyAccessError(null);
+      setCompanyAccessState(null);
+      setCurrentCompanyId(null);
+      return;
+    }
+
+    let cancelled = false;
+    const evaluateCompanyContext = async () => {
+      try {
+        const companyContext = await fetchCurrentCompanyContext();
+        if (cancelled || logoutInProgress.current) return;
+        const nextState = companyContext?.accessState ?? null;
+
+        setCompanyAccessState(nextState);
+        setCurrentCompanyId(companyContext?.companyId ?? null);
+
+        if (nextState === "blocked-access") {
+          setCompanyAccessError(getAccessErrorCopy(nextState) ?? getCompanyAccessErrorMessage(new Error("blocked-access"), language));
+          return;
+        }
+
+        setCompanyAccessError(null);
+
+        if (companyContext?.companyId && companyContext.hasAppAccess && companyContext.isOwner && session.user?.id && !cancelled && !logoutInProgress.current) {
+          void registerForPushNotifications({
+            userId: session.user.id,
+            companyId: companyContext.companyId,
+          }).catch((error: unknown) => {
+            if (!cancelled && !logoutInProgress.current) {
+              Alert.alert("Push", error instanceof Error ? error.message : "Push synchronization failed.");
+            }
+          });
+        }
+      } catch (error) {
+        if (cancelled || logoutInProgress.current) return;
+        setCurrentCompanyId(null);
+        setCompanyAccessState("technical-error");
+        setCompanyAccessError(getCompanyAccessErrorMessage(error, language));
+      }
+    };
+
+    void evaluateCompanyContext();
+    return () => { cancelled = true; };
+  }, [session]);
 
   const copy = useMemo(() => getCopy(language), [language]);
 
@@ -344,40 +444,170 @@ export default function App() {
       const { error } = await signInWithEmail(email.trim(), password);
 
       if (error) {
-        Alert.alert(copy.loginTitle, copy.connectHint);
+        Alert.alert(copy.loginTitle, error.message || copy.connectHint);
       }
-    } catch {
-      Alert.alert(copy.loginTitle, copy.connectHint);
+    } catch (error) {
+      Alert.alert(copy.loginTitle, error instanceof Error ? error.message : copy.connectHint);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleSignOut = async () => {
+  const handleResetPassword = async () => {
+    if (!email.trim()) {
+      Alert.alert(copy.resetPasswordTitle, copy.email);
+      return;
+    }
+
+    setResetLoading(true);
+
     try {
-      await signOut();
-    } catch {
-      Alert.alert(copy.signOut, copy.connectHint);
+      const { error } = await sendPasswordResetLink(email.trim());
+
+      if (error) {
+        Alert.alert(copy.resetPasswordTitle, error.message);
+      } else {
+        setResetSent(true);
+        Alert.alert(copy.resetPasswordTitle, copy.resetPasswordSent);
+      }
+    } catch (error) {
+      Alert.alert(copy.resetPasswordTitle, error instanceof Error ? error.message : copy.connectHint);
+    } finally {
+      setResetLoading(false);
     }
   };
+
+  const handleUpdatePassword = async () => {
+    if (!newPassword.trim() || newPassword.trim().length < 6) {
+      Alert.alert(copy.resetPasswordTitle, copy.password);
+      return;
+    }
+
+    setResetLoading(true);
+
+    try {
+      const { error } = await updatePassword(newPassword.trim());
+
+      if (error) {
+        Alert.alert(copy.resetPasswordTitle, error.message);
+      } else {
+        setResetMode(false);
+        setResetSent(false);
+        setNewPassword("");
+        Alert.alert(copy.resetPasswordTitle, copy.resetPasswordSuccess);
+      }
+    } catch (error) {
+      Alert.alert(copy.resetPasswordTitle, error instanceof Error ? error.message : copy.connectHint);
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (logoutInProgress.current) return;
+    logoutInProgress.current = true;
+    try {
+      const logoutUserId = session?.user?.id;
+      const logoutCompanyId = currentCompanyId;
+
+      if (logoutUserId) {
+        await clearStoredPushToken({ userId: logoutUserId, companyId: logoutCompanyId });
+      }
+
+      const { error } = await signOut();
+      if (error) throw error;
+      setCurrentCompanyId(null);
+      setCompanyAccessError(null);
+      setCompanyAccessState(null);
+    } catch (error) {
+      Alert.alert(copy.signOut, error instanceof Error ? error.message : copy.connectHint);
+    } finally {
+      logoutInProgress.current = false;
+    }
+  };
+
+  // Platform operators are authenticated, but cannot read customer data without a tenant.
+  const platformOwnerWithoutCompany = !loading && !sessionError && !!session &&
+    companyAccessState === "platform-owner" && !currentCompanyId;
+
+  if (platformOwnerWithoutCompany) {
+    return (
+      <View style={styles.authCardWrap}>
+        <Card style={styles.authCard}>
+          <Text style={styles.authTitle}>
+            {language === "de" ? "Plattformbetreiber" : "Platform owner"}
+          </Text>
+          <Text style={styles.authSubtitle}>
+            {language === "de" ? "Zugang freigeschaltet" : "Access enabled"}
+          </Text>
+          <Text style={styles.helperText}>
+            {language === "de"
+              ? "Diesem Konto ist kein Kundenunternehmen zugeordnet. Die Plattformverwaltung erfolgt im Web."
+              : "This account has no assigned customer company. Manage the platform on the web."}
+          </Text>
+          <Pressable onPress={handleSignOut} style={styles.dangerAction}>
+            <Text style={styles.primaryActionText}>{copy.signOut}</Text>
+          </Pressable>
+        </Card>
+      </View>
+    );
+  }
 
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#0f172a" />
         <Text style={styles.loadingText}>{copy.appName}</Text>
+        <Text style={styles.helperText}>{language === "de" ? "Sitzung wird geladen…" : "Loading session…"}</Text>
+      </View>
+    );
+  }
+
+  if (sessionError) {
+    return (
+      <View style={styles.authCardWrap}>
+        <Card style={styles.authCard}>
+          <Text style={styles.authTitle}>{copy.loginTitle}</Text>
+          <Text style={styles.authSubtitle}>{sessionError}</Text>
+          <Text style={styles.helperText}>{copy.connectHint}</Text>
+          <Pressable onPress={handleSignOut} style={styles.dangerAction}>
+            <Text style={styles.primaryActionText}>{copy.signOut}</Text>
+          </Pressable>
+        </Card>
+      </View>
+    );
+  }
+
+  if (companyAccessError) {
+    const accessStatusText = getStatusCopy(companyAccessState);
+    const accessDetailText = getAccessErrorCopy(companyAccessState) ?? companyAccessError;
+
+    return (
+      <View style={styles.authCardWrap}>
+        <Card style={styles.authCard}>
+          <Text style={styles.authTitle}>{copy.loginTitle}</Text>
+          {accessStatusText ? <Text style={styles.authSubtitle}>{accessStatusText}</Text> : null}
+          <Text style={styles.helperText}>{accessDetailText}</Text>
+          <Pressable onPress={handleSignOut} style={styles.dangerAction}>
+            <Text style={styles.primaryActionText}>{copy.signOut}</Text>
+          </Pressable>
+        </Card>
       </View>
     );
   }
 
   if (!session) {
     return (
-      <ScreenShell>
-        <StatusBar style="dark" />
-        <View style={styles.authCardWrap}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.authKeyboardScroll}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
           <Card style={styles.authCard}>
-            <Text style={styles.authTitle}>{copy.loginTitle}</Text>
-            <Text style={styles.authSubtitle}>{copy.loginSubtitle}</Text>
+            <Text style={styles.authTitle}>{resetMode ? copy.resetPasswordTitle : copy.loginTitle}</Text>
+            <Text style={styles.authSubtitle}>{resetMode ? copy.resetPasswordSubtitle : copy.loginSubtitle}</Text>
             <TextInput
               autoCapitalize="none"
               autoCorrect={false}
@@ -387,22 +617,46 @@ export default function App() {
               style={styles.input}
               value={email}
             />
-            <TextInput
-              autoCapitalize="none"
-              autoCorrect={false}
-              onChangeText={setPassword}
-              placeholder={copy.password}
-              secureTextEntry
-              style={styles.input}
-              value={password}
-            />
-            <Pressable onPress={handleSignIn} style={styles.primaryAction} disabled={submitting}>
-              <Text style={styles.primaryActionText}>{submitting ? "…" : copy.signIn}</Text>
+            {!resetMode && (
+              <TextInput
+                autoCapitalize="none"
+                autoCorrect={false}
+                onChangeText={setPassword}
+                placeholder={copy.password}
+                secureTextEntry
+                style={styles.input}
+                value={password}
+              />
+            )}
+            {resetMode ? (
+              <>
+                <TextInput
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  onChangeText={setNewPassword}
+                  placeholder={copy.newPassword}
+                  secureTextEntry
+                  style={styles.input}
+                  value={newPassword}
+                />
+                <Pressable onPress={handleUpdatePassword} style={styles.primaryAction} disabled={resetLoading}>
+                  <Text style={styles.primaryActionText}>{resetLoading ? "…" : copy.setPassword}</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable onPress={handleSignIn} style={styles.primaryAction} disabled={submitting}>
+                <Text style={styles.primaryActionText}>{submitting ? "…" : copy.signIn}</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={() => { setResetMode((current) => !current); setResetSent(false); setNewPassword(""); }}>
+              <Text style={styles.linkText}>{resetMode ? copy.signIn : copy.resetPassword}</Text>
             </Pressable>
-            <Text style={styles.helperText}>{copy.connectHint}</Text>
+            {resetSent && <Text style={styles.helperText}>{copy.resetPasswordSent}</Text>}
+            {!resetMode && <Text style={styles.helperText}>{copy.connectHint}</Text>}
+            {resetMode && !resetSent && <Text style={styles.helperText}>{copy.resetPasswordSubtitle}</Text>}
           </Card>
-        </View>
-      </ScreenShell>
+        </ScrollView>
+      </KeyboardAvoidingView>
     );
   }
 
@@ -424,20 +678,44 @@ export default function App() {
   return (
     <>
       <StatusBar style="dark" />
-      <View style={styles.appContainer}>
-        <View style={styles.tabWrapper}>
-          <AppTabs activeTab={activeTab} labels={{ dashboard: copy.dashboard, leads: copy.leads, notifications: copy.notifications, team: copy.team, settings: copy.settings }} onChange={setActiveTab} />
+      <View style={styles.appRoot}>
+        <View style={styles.contentArea}>
+          {renderedScreen}
         </View>
-        {renderedScreen}
+        <View style={styles.tabWrapper}>
+          <AppTabs activeTab={activeTab} labels={{ dashboard: "Start", leads: "Anfragen", notifications: "Info", team: "Team", settings: "Mehr" }} onChange={setActiveTab} />
+        </View>
       </View>
     </>
+  );
+};
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.rootSafeArea} edges={['top']}>
+        <AppContent />
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  appContainer: {
+  rootSafeArea: {
     flex: 1,
     backgroundColor: "#f5f7fb",
+  },
+  appRoot: {
+    flex: 1,
+    backgroundColor: "#f5f7fb",
+  },
+  contentArea: {
+    flex: 1,
+  },
+  authKeyboardScroll: {
+    flexGrow: 1,
+    justifyContent: "center",
+    padding: 20,
   },
   authCardWrap: {
     flex: 1,
@@ -487,6 +765,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#475569",
     lineHeight: 18,
+  },
+  linkText: {
+    color: "#0f172a",
+    fontSize: 14,
+    fontWeight: "700",
+    textDecorationLine: "underline",
   },
   headerRow: {
     flexDirection: "row",
@@ -579,6 +863,8 @@ const styles = StyleSheet.create({
   },
   tabWrapper: {
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 8,
+    paddingBottom: 0,
+    backgroundColor: "#f5f7fb",
   },
 });

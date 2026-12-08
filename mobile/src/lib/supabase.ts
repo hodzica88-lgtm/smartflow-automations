@@ -3,6 +3,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 
 import {
   assertCompanyAccess,
+  CompanyAccessError,
   normalizeLeadStatus,
   normalizeNotificationType,
   type LeadStatus,
@@ -65,13 +66,148 @@ export const getCurrentSession = async (): Promise<Session | null> => {
 export const signInWithEmail = async (email: string, password: string) =>
   supabase.auth.signInWithPassword({ email, password });
 
+export const sendPasswordResetLink = async (email: string) =>
+  supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: "varnito://reset-password",
+  });
+
+export const exchangeResetCodeForSession = async (code: string) =>
+  supabase.auth.exchangeCodeForSession(code);
+
+export const updatePassword = async (password: string) =>
+  supabase.auth.updateUser({ password });
+
 export const signOut = async () => supabase.auth.signOut();
 
+export type CompanyAccessState =
+  | "platform-owner"
+  | "active-access"
+  | "blocked-access"
+  | "technical-error";
+
 export type UserCompanyContext = {
-  companyId: string;
+  companyId: string | null;
   role: string | null;
   teamStatus: string | null;
   isOwner: boolean;
+  hasAppAccess: boolean;
+  accessState: CompanyAccessState;
+  billingStatus: string | null;
+};
+
+const hasActiveBillingAccess = (
+  status: string | null | undefined,
+  trialEndsAt: string | null | undefined,
+  currentPeriodEnd: string | null | undefined,
+  cancelAt: string | null | undefined,
+  cancelAtPeriodEnd: boolean | null | undefined,
+  now = new Date(),
+) => {
+  const toFuture = (value: string | null | undefined) => {
+    if (!value) {
+      return false;
+    }
+
+    const timestamp = Date.parse(value);
+    return Number.isFinite(timestamp) && timestamp > now.getTime();
+  };
+
+  if (status === "active") {
+    return true;
+  }
+
+  if (status === "trialing") {
+    return toFuture(trialEndsAt ?? currentPeriodEnd);
+  }
+
+  if (status === "canceled") {
+    if (toFuture(cancelAt)) {
+      return true;
+    }
+
+    if (cancelAtPeriodEnd && toFuture(currentPeriodEnd)) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
+const buildCompanyContext = ({
+  companyId,
+  role,
+  teamStatus,
+  isOwner,
+  billingStatus,
+  hasAppAccess,
+  accessState,
+}: {
+  companyId: string | null;
+  role: string | null;
+  teamStatus: string | null;
+  isOwner: boolean;
+  billingStatus: string | null;
+  hasAppAccess: boolean;
+  accessState?: CompanyAccessState | null;
+}): UserCompanyContext => ({
+  companyId,
+  role,
+  teamStatus,
+  isOwner,
+  hasAppAccess,
+  accessState: accessState ?? "blocked-access",
+  billingStatus,
+});
+
+const appApiBaseUrl = (process.env.EXPO_PUBLIC_APP_URL ?? "").replace(/\/+$/, "");
+
+const getAuthHeaders = async () => {
+  const session = await getCurrentSession();
+  const accessToken = session?.access_token;
+
+  if (!accessToken) {
+    return null;
+  }
+
+  return {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": "application/json",
+  };
+};
+
+const fetchJsonFromAppApi = async <T>(path: string): Promise<T> => {
+  const headers = await getAuthHeaders();
+
+  if (!headers) {
+    throw new CompanyAccessError("technical", "Bitte melde dich erneut an.");
+  }
+
+  if (!appApiBaseUrl) {
+    throw new CompanyAccessError("technical", "Die App-URL ist für den mobilen Datenzugriff nicht konfiguriert.");
+  }
+
+  const response = await fetch(`${appApiBaseUrl}${path}`, {
+    method: "GET",
+    headers,
+  });
+
+  const payload = (await response.json().catch(() => null)) as { ok?: boolean; message?: string; data?: unknown } | null;
+
+  if (!response.ok) {
+    const message = payload?.message ?? "Die Kundendaten konnten derzeit nicht geladen werden.";
+
+    if (response.status === 401) {
+      throw new CompanyAccessError("technical", message);
+    }
+
+    if (response.status === 402 || response.status === 403) {
+      throw new CompanyAccessError("missing-permission", message);
+    }
+
+    throw new CompanyAccessError("technical", message);
+  }
+
+  return (payload?.data as T) ?? ((payload ?? {}) as T);
 };
 
 export const fetchCurrentCompanyContext = async (): Promise<UserCompanyContext | null> => {
@@ -81,42 +217,55 @@ export const fetchCurrentCompanyContext = async (): Promise<UserCompanyContext |
     return null;
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from("users")
-    .select("default_company_id, role, team_status")
-    .eq("id", session.user.id)
-    .maybeSingle();
+  const response = await fetchJsonFromAppApi<{
+    companyId: string | null;
+    role: string | null;
+    teamStatus: string | null;
+    isOwner: boolean;
+    hasAppAccess: boolean;
+    accessState: CompanyAccessState;
+    billingStatus: string | null;
+  }>("/api/mobile/company-context");
 
-  if (profileError) {
-    throw profileError;
+  return buildCompanyContext({
+    companyId: response.companyId,
+    role: response.role,
+    teamStatus: response.teamStatus,
+    isOwner: response.isOwner,
+    billingStatus: response.billingStatus,
+    hasAppAccess: response.hasAppAccess,
+    accessState: response.accessState,
+  });
+};
+
+export const getCompanyAccessErrorMessage = (error: unknown, language: "de" | "en" = "de") => {
+  const isGerman = language === "de";
+
+  if (error instanceof CompanyAccessError) {
+    if (error.code === "missing-company") {
+      return isGerman
+        ? "Du bist noch keinem Kundenunternehmen zugeordnet. Bitte kontaktiere den Varnito-Administrator."
+        : "You are not assigned to a customer company yet. Please contact the Varnito administrator.";
+    }
+
+    if (error.code === "missing-permission") {
+      return isGerman
+        ? "Du hast keine Berechtigung für diese Kundendaten."
+        : "You do not have permission to access this customer data.";
+    }
+
+    return isGerman
+      ? "Die Kundendaten konnten derzeit nicht geladen werden. Bitte versuche es später erneut."
+      : "The customer data could not be loaded at the moment. Please try again later.";
   }
 
-  const companyId = typeof profile?.default_company_id === "string" ? profile.default_company_id : null;
-
-  if (!companyId) {
-    return null;
+  if (error instanceof Error && error.message) {
+    return error.message;
   }
 
-  const { data: company, error: companyError } = await supabase
-    .from("companies")
-    .select("id, owner_user_id")
-    .eq("id", companyId)
-    .maybeSingle();
-
-  if (companyError) {
-    throw companyError;
-  }
-
-  if (!company) {
-    return null;
-  }
-
-  return {
-    companyId,
-    role: profile?.role ?? null,
-    teamStatus: profile?.team_status ?? null,
-    isOwner: company.owner_user_id === session.user.id,
-  };
+  return isGerman
+    ? "Die Kundendaten konnten derzeit nicht geladen werden. Bitte versuche es später erneut."
+    : "The customer data could not be loaded at the moment. Please try again later.";
 };
 
 type LeadRow = {
@@ -136,19 +285,17 @@ export const fetchDashboardLeads = async () => {
     return [];
   }
 
-  const { data, error } = await supabase
-    .from("leads")
-    .select("id, company_id, status, first_name, last_name, company_name, created_at")
-    .eq("company_id", companyContext.companyId)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false })
-    .limit(20);
+  const rows = await fetchJsonFromAppApi<Array<{
+    id: string;
+    company_id: string;
+    status: string | null;
+    first_name: string | null;
+    last_name: string | null;
+    company_name: string | null;
+    created_at: string | null;
+  }>>("/api/mobile/dashboard");
 
-  if (error) {
-    throw error;
-  }
-
-  return ((data ?? []) as LeadRow[]).map((lead) => {
+  return rows.map((lead) => {
     const name = [lead.first_name, lead.last_name].filter(Boolean).join(" ") || lead.company_name || "Unbekannt";
     const status = normalizeLeadStatus(lead.status) as LeadStatus;
 
@@ -170,18 +317,17 @@ export const fetchAppNotifications = async () => {
     return [];
   }
 
-  const { data, error } = await supabase
-    .from("app_notifications")
-    .select("id, company_id, title, message, type, created_at, is_read")
-    .eq("company_id", companyContext.companyId)
-    .order("created_at", { ascending: false })
-    .limit(20);
+  const rows = await fetchJsonFromAppApi<Array<{
+    id: string;
+    company_id: string;
+    title: string;
+    message: string;
+    type: string;
+    created_at: string | null;
+    is_read: boolean | null;
+  }>>("/api/mobile/notifications");
 
-  if (error) {
-    throw error;
-  }
-
-  return ((data ?? []) as Array<{ id: string; company_id: string; title: string; message: string; type: string; created_at: string | null; is_read: boolean | null }>).map((notification) => ({
+  return rows.map((notification) => ({
     id: notification.id,
     companyId: notification.company_id,
     title: notification.title,
@@ -208,19 +354,17 @@ export const fetchTeamUsers = async () => {
     return [];
   }
 
-  const { data, error } = await supabase
-    .from("users")
-    .select("id, full_name, email, role, team_status, default_company_id")
-    .eq("default_company_id", companyContext.companyId)
-    .in("role", ["owner", "admin", "member"])
-    .order("created_at", { ascending: true });
-
-  if (error) {
-    throw error;
+  if (companyContext.accessState === "blocked-access") {
+    throw new CompanyAccessError("missing-permission", "Du hast keine Berechtigung für die Teamdaten dieses Kunden.");
   }
 
-  const rows = (data ?? []) as TeamUserRow[];
+  const rows = await fetchJsonFromAppApi<TeamUserRow[]>("/api/mobile/team");
+
   const safeRows = rows.filter((row) => assertCompanyAccess(row.default_company_id, companyContext.companyId));
+
+  if (safeRows.length !== rows.length) {
+    throw new CompanyAccessError("missing-permission", "Du hast keine Berechtigung für die Teamdaten dieses Kunden.");
+  }
 
   return safeRows.map((row) => ({
     id: row.id,

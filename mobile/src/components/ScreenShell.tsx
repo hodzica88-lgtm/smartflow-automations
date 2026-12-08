@@ -8,8 +8,12 @@ type ScreenShellProps = {
 };
 
 export const ScreenShell = ({ children, padding = 20 }: ScreenShellProps) => (
-  <SafeAreaView style={styles.safeArea}>
-    <ScrollView contentContainerStyle={[styles.content, { padding }]}>
+  <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <ScrollView
+      bounces={false}
+      contentContainerStyle={[styles.content, { paddingHorizontal: padding, paddingTop: 8, paddingBottom: 24 }]}
+      showsVerticalScrollIndicator={false}
+    >
       {children}
     </ScrollView>
   </SafeAreaView>
