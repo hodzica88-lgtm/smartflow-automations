@@ -1,21 +1,11 @@
 import { NextResponse } from "next/server";
 
-import { getCompanyBillingSnapshot } from "@/features/billing/service";
-import { getUserCompanyState } from "@/features/onboarding/company";
-import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/shared/lib/supabase/server";
+import { getMobileAuthenticatedUser, getMobileCompanyAccess } from "@/app/api/mobile/_access";
+import { createSupabaseServiceRoleClient } from "@/shared/lib/supabase/server";
 
 export const runtime = "nodejs";
 
 const jsonResponse = (body: object, status: number) => NextResponse.json(body, { status });
-
-const getAuthenticatedUser = async () => {
-  const authClient = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await authClient.auth.getUser();
-
-  return user ?? null;
-};
 
 const normalizeOptionalText = (value: unknown, maxLength: number) => {
   if (typeof value !== "string") {
@@ -54,20 +44,11 @@ const normalizePlatform = (value: unknown) => {
 };
 
 export async function POST(request: Request) {
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return jsonResponse({ ok: false, message: "Nicht angemeldet." }, 401);
-  }
-
-  const companyState = await getUserCompanyState(user.id);
-  if (!companyState.companyId) {
-    return jsonResponse({ ok: false, message: "Firma nicht gefunden." }, 403);
-  }
-
-  const billing = await getCompanyBillingSnapshot(companyState.companyId);
-  if (!billing.hasAppAccess) {
-    return jsonResponse({ ok: false, message: "Billing muss zuerst aktiviert werden." }, 402);
-  }
+  const access = await getMobileCompanyAccess(request);
+  if (access.status !== 200) return jsonResponse(access.body, access.status);
+  const { companyId, userId, isOwner, hasAppAccess } = access.body;
+  if (!companyId || !isOwner) return jsonResponse({ ok: false, message: "Firma oder Berechtigung fehlt." }, 403);
+  if (!hasAppAccess) return jsonResponse({ ok: false, message: "Billing muss zuerst aktiviert werden." }, 402);
 
   const body = (await request.json().catch(() => null)) as {
     token?: unknown;
@@ -96,13 +77,13 @@ export async function POST(request: Request) {
     return jsonResponse({ ok: false, message: "Mobil-Token konnte nicht gespeichert werden." }, 500);
   }
 
-  if (existing && (existing.company_id !== companyState.companyId || existing.user_id !== user.id)) {
+  if (existing && (existing.company_id !== companyId || existing.user_id !== userId)) {
     return jsonResponse({ ok: false, message: "Mobil-Token gehört zu einem anderen Konto." }, 409);
   }
 
   const payload = {
-    company_id: companyState.companyId,
-    user_id: user.id,
+    company_id: companyId,
+    user_id: userId,
     token,
     platform,
     device_name: deviceName,
@@ -113,7 +94,7 @@ export async function POST(request: Request) {
   };
 
   const { error } = existing
-    ? await supabase.from("mobile_push_tokens").update(payload).eq("id", existing.id)
+    ? await supabase.from("mobile_push_tokens").update(payload).eq("id", existing.id).eq("company_id", companyId).eq("user_id", userId)
     : await supabase.from("mobile_push_tokens").insert({
         ...payload,
       });
@@ -126,20 +107,8 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return jsonResponse({ ok: false, message: "Nicht angemeldet." }, 401);
-  }
-
-  const companyState = await getUserCompanyState(user.id);
-  if (!companyState.companyId) {
-    return jsonResponse({ ok: false, message: "Firma nicht gefunden." }, 403);
-  }
-
-  const billing = await getCompanyBillingSnapshot(companyState.companyId);
-  if (!billing.hasAppAccess) {
-    return jsonResponse({ ok: false, message: "Billing muss zuerst aktiviert werden." }, 402);
-  }
+  const user = await getMobileAuthenticatedUser(request);
+  if (!user) return jsonResponse({ ok: false, message: "Nicht angemeldet." }, 401);
 
   const body = (await request.json().catch(() => null)) as { token?: unknown } | null;
   const token = normalizeToken(body?.token);
@@ -153,20 +122,22 @@ export async function DELETE(request: Request) {
     .from("mobile_push_tokens")
     .select("id, company_id, user_id")
     .eq("token", token)
+    .eq("user_id", user.id)
     .maybeSingle();
 
   if (existingError) {
     return jsonResponse({ ok: false, message: "Mobil-Token konnte nicht deaktiviert werden." }, 500);
   }
 
-  if (!existing || existing.company_id !== companyState.companyId || existing.user_id !== user.id) {
+  if (!existing || existing.user_id !== user.id) {
     return jsonResponse({ ok: false, message: "Mobil-Token nicht gefunden." }, 404);
   }
 
   const { error } = await supabase
     .from("mobile_push_tokens")
     .update({ is_active: false, last_seen_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-    .eq("id", existing.id);
+    .eq("id", existing.id)
+    .eq("user_id", user.id);
 
   if (error) {
     return jsonResponse({ ok: false, message: "Mobil-Token konnte nicht deaktiviert werden." }, 500);
