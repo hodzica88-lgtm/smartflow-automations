@@ -61,7 +61,9 @@ const logAuthMailFailure = (eventPrefix: string, message: string, error: unknown
 
 export const loginAction = async (formData: FormData) => {
   const email = getStringValue(formData, "email");
-  const password = getStringValue(formData, "password");
+  // Passwords are byte-sensitive: do not trim or normalize the submitted value.
+  const submittedPassword = formData.get("password");
+  const password = typeof submittedPassword === "string" ? submittedPassword : "";
   const nextPath = getSafePostLoginPath(getStringValue(formData, "next"));
   let requestMarket: "de" | "us" = "de";
 
