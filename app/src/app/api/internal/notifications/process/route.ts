@@ -2,7 +2,7 @@ import { createSupabaseServiceRoleClient } from "@/shared/lib/supabase/server";
 import { loadServerEnv } from "@/shared/config/env";
 import { getCompanyBranding } from "@/features/branding/service";
 import { composeTransactionalEmail } from "@/features/email/service";
-import { sendLeadPushNotificationsForCompany } from "@/features/push/server";
+import { sendLeadPushNotificationsForCompany, sendMobilePushNotificationsForCompany } from "@/features/push/server";
 import { resolveMarketFromHost } from "@/shared/i18n/market";
 
 const INTERNAL_API_SECRET_HEADER = "x-internal-api-secret";
@@ -535,10 +535,16 @@ export async function POST(request: Request) {
 
         if (item.notification_type === "owner_new_lead") {
           try {
-            await sendLeadPushNotificationsForCompany({
-              companyId: item.company_id,
-              leadId: item.lead_id,
-            });
+            await Promise.allSettled([
+              sendLeadPushNotificationsForCompany({
+                companyId: item.company_id,
+                leadId: item.lead_id,
+              }),
+              sendMobilePushNotificationsForCompany({
+                companyId: item.company_id,
+                leadId: item.lead_id,
+              }),
+            ]);
           } catch (pushError) {
             console.warn("Push notification delivery could not be completed.", {
               companyId: item.company_id,
