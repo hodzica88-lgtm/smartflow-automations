@@ -52,7 +52,8 @@ describe("loginAction", () => {
     formData.set("password", "  Geheim 123  ");
 
     await expect(loginAction(formData)).rejects.toThrow("REDIRECT:/login?error=");
-    expect(state.signInWithPassword).toHaveBeenCalledExactlyOnceWith({
+    expect(state.signInWithPassword).toHaveBeenCalledTimes(1);
+    expect(state.signInWithPassword).toHaveBeenCalledWith({
       email: "kunde@firma.de",
       password: "  Geheim 123  ",
     });
