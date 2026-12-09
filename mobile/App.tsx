@@ -137,7 +137,7 @@ const AppHeader = ({ language, onToggleLanguage }: { language: AppLanguage; onTo
   );
 };
 
-const DashboardScreen = ({ language }: { language: AppLanguage }) => {
+const DashboardScreen = ({ language, onToggleLanguage }: { language: AppLanguage; onToggleLanguage: () => void }) => {
   const copy = getCopy(language);
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -180,7 +180,7 @@ const DashboardScreen = ({ language }: { language: AppLanguage }) => {
 
   return (
     <ScreenShell>
-      <AppHeader language={language} onToggleLanguage={() => undefined} />
+      <AppHeader language={language} onToggleLanguage={onToggleLanguage} />
       <StatusPill label={copy.healthyStatus} tone="success" />
       {loading ? (
         <Card><Text style={styles.bodyText}>{language === "de" ? "Dashboard wird geladen…" : "Loading dashboard…"}</Text></Card>
@@ -206,7 +206,7 @@ const DashboardScreen = ({ language }: { language: AppLanguage }) => {
   );
 };
 
-const LeadsScreen = ({ language }: { language: AppLanguage }) => {
+const LeadsScreen = ({ language, onToggleLanguage }: { language: AppLanguage; onToggleLanguage: () => void }) => {
   const copy = getCopy(language);
   const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -242,7 +242,7 @@ const LeadsScreen = ({ language }: { language: AppLanguage }) => {
 
   return (
     <ScreenShell>
-      <AppHeader language={language} onToggleLanguage={() => undefined} />
+      <AppHeader language={language} onToggleLanguage={onToggleLanguage} />
       <Text style={styles.heading}>{copy.leads}</Text>
       {loading ? <Card><Text style={styles.bodyText}>{language === "de" ? "Anfragen werden geladen…" : "Loading leads…"}</Text></Card> : null}
       {error ? <Card><Text style={styles.bodyText}>{error}</Text></Card> : null}
@@ -263,7 +263,7 @@ const LeadsScreen = ({ language }: { language: AppLanguage }) => {
   );
 };
 
-const NotificationsScreen = ({ language }: { language: AppLanguage }) => {
+const NotificationsScreen = ({ language, onToggleLanguage }: { language: AppLanguage; onToggleLanguage: () => void }) => {
   const copy = getCopy(language);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -299,7 +299,7 @@ const NotificationsScreen = ({ language }: { language: AppLanguage }) => {
 
   return (
     <ScreenShell>
-      <AppHeader language={language} onToggleLanguage={() => undefined} />
+      <AppHeader language={language} onToggleLanguage={onToggleLanguage} />
       <Text style={styles.heading}>{copy.notifications}</Text>
       {loading ? <Card><Text style={styles.bodyText}>{language === "de" ? "Mitteilungen werden geladen…" : "Loading notifications…"}</Text></Card> : null}
       {error ? <Card><Text style={styles.bodyText}>{error}</Text></Card> : null}
@@ -320,7 +320,7 @@ const NotificationsScreen = ({ language }: { language: AppLanguage }) => {
   );
 };
 
-const TeamScreen = ({ language }: { language: AppLanguage }) => {
+const TeamScreen = ({ language, onToggleLanguage }: { language: AppLanguage; onToggleLanguage: () => void }) => {
   const copy = getCopy(language);
   const [members, setMembers] = useState<Array<{ id: string; name: string; role: string; status: string }>>([]);
   const [loading, setLoading] = useState(true);
@@ -355,7 +355,7 @@ const TeamScreen = ({ language }: { language: AppLanguage }) => {
 
   return (
     <ScreenShell>
-      <AppHeader language={language} onToggleLanguage={() => undefined} />
+      <AppHeader language={language} onToggleLanguage={onToggleLanguage} />
       <Text style={styles.heading}>{copy.teamMembers}</Text>
       {loading ? <Card><Text style={styles.bodyText}>{language === "de" ? "Team wird geladen…" : "Loading team…"}</Text></Card> : null}
       {error ? <Card><Text style={styles.bodyText}>{error}</Text></Card> : null}
@@ -702,7 +702,12 @@ const AppContent = () => {
         >
           <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss}>
             <Card style={styles.authCard}>
-              <Text style={styles.authTitle}>{resetMode ? copy.resetPasswordTitle : copy.loginTitle}</Text>
+              <View style={styles.authHeaderRow}>
+                <Text style={styles.authTitle}>{resetMode ? copy.resetPasswordTitle : copy.loginTitle}</Text>
+                <Pressable onPress={handleToggleLanguage} style={styles.languageButtonCompact}>
+                  <Text style={styles.languageText}>{language === "de" ? "EN" : "DE"}</Text>
+                </Pressable>
+              </View>
               <Text style={styles.authSubtitle}>{resetMode ? copy.resetPasswordSubtitle : copy.loginSubtitle}</Text>
               <TextInput
                 autoCapitalize="none"
@@ -766,13 +771,13 @@ const AppContent = () => {
   const renderedScreen = (() => {
     switch (activeTab) {
       case "dashboard":
-        return <DashboardScreen language={language} />;
+        return <DashboardScreen language={language} onToggleLanguage={handleToggleLanguage} />;
       case "leads":
-        return <LeadsScreen language={language} />;
+        return <LeadsScreen language={language} onToggleLanguage={handleToggleLanguage} />;
       case "notifications":
-        return <NotificationsScreen language={language} />;
+        return <NotificationsScreen language={language} onToggleLanguage={handleToggleLanguage} />;
       case "team":
-        return <TeamScreen language={language} />;
+        return <TeamScreen language={language} onToggleLanguage={handleToggleLanguage} />;
       default:
         return <SettingsScreen language={language} onToggleLanguage={handleToggleLanguage} onSignOut={handleSignOut} />;
     }
@@ -895,6 +900,19 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8,
+  },
+  languageButtonCompact: {
+    backgroundColor: "#dbeafe",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignSelf: "flex-start",
+  },
+  authHeaderRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
   },
   languageText: {
     color: "#0f172a",
