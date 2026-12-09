@@ -1,5 +1,7 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useMemo, useState } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -53,6 +55,56 @@ const getLeadStatus = (status: LeadStatus, language: AppLanguage) => {
   return langMap[status];
 };
 
+const getNotificationTypeLabel = (type: string, language: AppLanguage) => {
+  const value = type.toLowerCase();
+
+  if (value === "success") {
+    return language === "de" ? "Erfolgreich" : "Successful";
+  }
+
+  if (value === "warning") {
+    return language === "de" ? "Warnung" : "Warning";
+  }
+
+  if (value === "alert") {
+    return language === "de" ? "Hinweis" : "Alert";
+  }
+
+  return language === "de" ? "Info" : "Info";
+};
+
+const getTeamRoleLabel = (role: string | null | undefined, language: AppLanguage) => {
+  const normalized = (role ?? "member").toLowerCase();
+
+  if (normalized === "owner") {
+    return language === "de" ? "Owner" : "Owner";
+  }
+
+  if (normalized === "admin") {
+    return language === "de" ? "Admin" : "Admin";
+  }
+
+  return language === "de" ? "Mitglied" : "Member";
+};
+
+const getTeamStatusLabel = (status: string | null | undefined, language: AppLanguage) => {
+  const normalized = (status ?? "pending").toLowerCase();
+
+  if (normalized === "active" || normalized === "aktiv") {
+    return language === "de" ? "Aktiv" : "Active";
+  }
+
+  return language === "de" ? "Ausstehend" : "Pending";
+};
+
+const getTabLabels = (language: AppLanguage): Record<AppTab, string> => ({
+  dashboard: language === "de" ? "Start" : "Dashboard",
+  leads: language === "de" ? "Anfragen" : "Leads",
+  notifications: language === "de" ? "Info" : "Notifications",
+  team: "Team",
+  settings: language === "de" ? "Mehr" : "More",
+});
+
 const formatFriendlyDate = (isoDate: string, language: AppLanguage) => {
   const date = new Date(isoDate);
 
@@ -61,6 +113,12 @@ const formatFriendlyDate = (isoDate: string, language: AppLanguage) => {
     month: "2-digit",
     year: "numeric",
   }).format(date);
+};
+
+const getDefaultLanguage = (): AppLanguage => {
+  const deviceLanguage = Intl.DateTimeFormat().resolvedOptions().locale ?? "en-US";
+
+  return deviceLanguage.toLowerCase().startsWith("de") ? "de" : "en";
 };
 
 const AppHeader = ({ language, onToggleLanguage }: { language: AppLanguage; onToggleLanguage: () => void }) => {
@@ -251,7 +309,7 @@ const NotificationsScreen = ({ language }: { language: AppLanguage }) => {
           <Card key={notification.id}>
             <View style={styles.rowBetween}>
               <Text style={styles.cardTitle}>{notification.title}</Text>
-              <StatusPill label={notification.type.toUpperCase()} tone={notification.type === "success" ? "success" : notification.type === "warning" ? "warning" : notification.type === "alert" ? "danger" : "neutral"} />
+              <StatusPill label={getNotificationTypeLabel(notification.type, language)} tone={notification.type === "success" ? "success" : notification.type === "warning" ? "warning" : notification.type === "alert" ? "danger" : "neutral"} />
             </View>
             <Text style={styles.bodyText}>{notification.message}</Text>
             <Text style={styles.metaText}>{formatFriendlyDate(notification.createdAt, language)}</Text>
@@ -306,8 +364,8 @@ const TeamScreen = ({ language }: { language: AppLanguage }) => {
         {members.map((member) => (
           <Card key={member.id}>
             <Text style={styles.cardTitle}>{member.name}</Text>
-            <Text style={styles.metaText}>{member.role}</Text>
-            <StatusPill label={member.status} tone={member.status === "Aktiv" ? "success" : "warning"} />
+            <Text style={styles.metaText}>{getTeamRoleLabel(member.role, language)}</Text>
+            <StatusPill label={getTeamStatusLabel(member.status, language)} tone={member.status === "Aktiv" || member.status === "Active" ? "success" : "warning"} />
           </Card>
         ))}
       </View>
@@ -341,7 +399,7 @@ const AppContent = () => {
   const { session, loading, error: sessionError } = useAuthSession();
   const logoutInProgress = useRef(false);
   const [activeTab, setActiveTab] = useState<AppTab>("dashboard");
-  const [language, setLanguage] = useState<AppLanguage>("de");
+  const [language, setLanguage] = useState<AppLanguage>("en");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -431,10 +489,41 @@ const AppContent = () => {
     return () => { cancelled = true; };
   }, [session]);
 
+  useEffect(() => {
+    let active = true;
+
+    const hydrateLanguage = async () => {
+      try {
+        const savedLanguage = await AsyncStorage.getItem("varnito-language");
+        if (!active) {
+          return;
+        }
+
+        if (savedLanguage === "de" || savedLanguage === "en") {
+          setLanguage(savedLanguage);
+          return;
+        }
+
+        setLanguage(getDefaultLanguage());
+      } catch {
+        if (active) {
+          setLanguage(getDefaultLanguage());
+        }
+      }
+    };
+
+    void hydrateLanguage();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const copy = useMemo(() => getCopy(language), [language]);
 
-  const handleToggleLanguage = () => {
-    setLanguage((current) => (current === "de" ? "en" : "de"));
+  const handleToggleLanguage = async () => {
+    const nextLanguage = language === "de" ? "en" : "de";
+    setLanguage(nextLanguage);
+    await AsyncStorage.setItem("varnito-language", nextLanguage);
   };
 
   const handleSignIn = async () => {
@@ -598,63 +687,77 @@ const AppContent = () => {
 
   if (!session) {
     return (
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 32 : 0}
+      >
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={styles.authKeyboardScroll}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+          onScrollBeginDrag={() => Keyboard.dismiss()}
         >
-          <Card style={styles.authCard}>
-            <Text style={styles.authTitle}>{resetMode ? copy.resetPasswordTitle : copy.loginTitle}</Text>
-            <Text style={styles.authSubtitle}>{resetMode ? copy.resetPasswordSubtitle : copy.loginSubtitle}</Text>
-            <TextInput
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              onChangeText={setEmail}
-              placeholder={copy.email}
-              style={styles.input}
-              value={email}
-            />
-            {!resetMode && (
+          <Pressable style={{ flex: 1 }} onPress={Keyboard.dismiss}>
+            <Card style={styles.authCard}>
+              <Text style={styles.authTitle}>{resetMode ? copy.resetPasswordTitle : copy.loginTitle}</Text>
+              <Text style={styles.authSubtitle}>{resetMode ? copy.resetPasswordSubtitle : copy.loginSubtitle}</Text>
               <TextInput
                 autoCapitalize="none"
                 autoCorrect={false}
-                onChangeText={setPassword}
-                placeholder={copy.password}
-                secureTextEntry
+                keyboardType="email-address"
+                onChangeText={setEmail}
+                placeholder={copy.email}
                 style={styles.input}
-                value={password}
+                value={email}
+                returnKeyType="next"
+                onSubmitEditing={() => Keyboard.dismiss()}
               />
-            )}
-            {resetMode ? (
-              <>
+              {!resetMode && (
                 <TextInput
                   autoCapitalize="none"
                   autoCorrect={false}
-                  onChangeText={setNewPassword}
-                  placeholder={copy.newPassword}
+                  onChangeText={setPassword}
+                  placeholder={copy.password}
                   secureTextEntry
                   style={styles.input}
-                  value={newPassword}
+                  value={password}
+                  returnKeyType="done"
+                  onSubmitEditing={() => Keyboard.dismiss()}
                 />
-                <Pressable onPress={handleUpdatePassword} style={styles.primaryAction} disabled={resetLoading}>
-                  <Text style={styles.primaryActionText}>{resetLoading ? "…" : copy.setPassword}</Text>
+              )}
+              {resetMode ? (
+                <>
+                  <TextInput
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    onChangeText={setNewPassword}
+                    placeholder={copy.newPassword}
+                    secureTextEntry
+                    style={styles.input}
+                    value={newPassword}
+                    returnKeyType="done"
+                    onSubmitEditing={() => Keyboard.dismiss()}
+                  />
+                  <Pressable onPress={handleUpdatePassword} style={styles.primaryAction} disabled={resetLoading}>
+                    <Text style={styles.primaryActionText}>{resetLoading ? "…" : copy.setPassword}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Pressable onPress={handleSignIn} style={styles.primaryAction} disabled={submitting}>
+                  <Text style={styles.primaryActionText}>{submitting ? "…" : copy.signIn}</Text>
                 </Pressable>
-              </>
-            ) : (
-              <Pressable onPress={handleSignIn} style={styles.primaryAction} disabled={submitting}>
-                <Text style={styles.primaryActionText}>{submitting ? "…" : copy.signIn}</Text>
+              )}
+              <Pressable onPress={() => { setResetMode((current) => !current); setResetSent(false); setNewPassword(""); Keyboard.dismiss(); }}>
+                <Text style={styles.linkText}>{resetMode ? copy.signIn : copy.resetPassword}</Text>
               </Pressable>
-            )}
-            <Pressable onPress={() => { setResetMode((current) => !current); setResetSent(false); setNewPassword(""); }}>
-              <Text style={styles.linkText}>{resetMode ? copy.signIn : copy.resetPassword}</Text>
-            </Pressable>
-            {resetSent && <Text style={styles.helperText}>{copy.resetPasswordSent}</Text>}
-            {!resetMode && <Text style={styles.helperText}>{copy.connectHint}</Text>}
-            {resetMode && !resetSent && <Text style={styles.helperText}>{copy.resetPasswordSubtitle}</Text>}
-          </Card>
+              {resetSent && <Text style={styles.helperText}>{copy.resetPasswordSent}</Text>}
+              {!resetMode && <Text style={styles.helperText}>{copy.connectHint}</Text>}
+              {resetMode && !resetSent && <Text style={styles.helperText}>{copy.resetPasswordSubtitle}</Text>}
+            </Card>
+          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
     );
@@ -683,7 +786,7 @@ const AppContent = () => {
           {renderedScreen}
         </View>
         <View style={styles.tabWrapper}>
-          <AppTabs activeTab={activeTab} labels={{ dashboard: "Start", leads: "Anfragen", notifications: "Info", team: "Team", settings: "Mehr" }} onChange={setActiveTab} />
+          <AppTabs activeTab={activeTab} labels={getTabLabels(language)} onChange={setActiveTab} />
         </View>
       </View>
     </>
@@ -716,6 +819,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     padding: 20,
+    minHeight: "100%",
   },
   authCardWrap: {
     flex: 1,
