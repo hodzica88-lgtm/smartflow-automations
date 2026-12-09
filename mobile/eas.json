@@ -29,6 +29,14 @@
         "simulator": true,
         "resourceClass": "m-medium"
       }
+    },
+    "production": {
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": true,
+      "ios": {
+        "resourceClass": "m-medium"
+      }
     }
   },
   "submit": {
