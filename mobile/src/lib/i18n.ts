@@ -33,6 +33,12 @@ export const copy = {
     newPassword: "Neues Passwort",
     setPassword: "Passwort setzen",
     connectHint: "Bitte gib dein Varnito-Konto ein, um dich anzumelden.",
+    platformOwner: "Plattformbetreiber",
+    accessEnabled: "Zugang freigeschaltet",
+    accessNotUnlocked: "Kein freigeschalteter Zugang",
+    technicalLoadingError: "Technischer Ladefehler",
+    platformOwnerNotice: "Diesem Konto ist kein Kundenunternehmen zugeordnet. Die Plattformverwaltung erfolgt im Web.",
+    platformOwnerNoticeEn: "This account has no assigned customer company. Manage the platform on the web.",
   },
   en: {
     appName: "Varnito",
@@ -66,6 +72,12 @@ export const copy = {
     newPassword: "New password",
     setPassword: "Set password",
     connectHint: "Enter your Varnito account to sign in.",
+    platformOwner: "Platform owner",
+    accessEnabled: "Access enabled",
+    accessNotUnlocked: "Access not unlocked",
+    technicalLoadingError: "Technical loading error",
+    platformOwnerNotice: "This account has no assigned customer company. Manage the platform on the web.",
+    platformOwnerNoticeEn: "This account has no assigned customer company. Manage the platform on the web.",
   },
 } as const;
 
