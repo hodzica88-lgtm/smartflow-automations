@@ -235,7 +235,8 @@ export const composeTransactionalEmail = (
   const subject = replaceTemplateVariables(template.subject, nextValues);
   const body = replaceTemplateVariables(template.body, nextValues);
   const color = branding?.primaryColor?.trim() || FALLBACK_COLOR;
-  const logoUrl = branding?.logoUrl?.trim() || "https://varnito.de/varnito-gold-emblem.png";
+  const siteLogoUrl = market === "us" ? "https://varnito.com/varnito-gold-emblem.png" : "https://varnito.de/varnito-gold-emblem.png";
+  const logoUrl = branding?.logoUrl?.trim() || siteLogoUrl;
   const productByLine = market === "us"
     ? "Varnito — a product by Hodzic Digital Services"
     : "Varnito – ein Produkt von Hodzic Digital Services";
@@ -246,10 +247,12 @@ export const composeTransactionalEmail = (
     htmlContent: `
       <div style="font-family:Arial,sans-serif;color:#1f2937;line-height:1.6;max-width:680px;margin:0 auto;">
         <div style="border-top:3px solid ${escapeHtml(color)};padding-top:16px;">
-          <img src="${escapeHtml(logoUrl)}" alt="Varnito logo" style="max-height:48px;max-width:180px;display:block;margin-bottom:16px;"/>
           ${bodyToHtml(body)}
           <p style="margin:18px 0 0;color:#4b5563;">${escapeHtml(signature)}</p>
-          <p style="margin:8px 0 0;color:#6b7280;font-size:12px;">${escapeHtml(productByLine)}</p>
+          <div style="margin-top:16px;display:block;">
+            <img src="${escapeHtml(logoUrl)}" alt="Varnito logo" style="max-height:42px;width:auto;display:block;"/>
+            <p style="margin:8px 0 0;color:#6b7280;font-size:12px;">${escapeHtml(productByLine)}</p>
+          </div>
         </div>
       </div>
     `.trim(),
