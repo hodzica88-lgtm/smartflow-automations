@@ -113,6 +113,7 @@ export default async function Home({
           <div className={styles.heroBrand}>
             <VarnitoLogo />
           </div>
+          <p className={styles.heroKicker}>{copy.kicker}</p>
           <p className={styles.productAttribution}>
             {market === "us" ? "A product by Hodzic Digital Services" : "Ein Produkt von Hodzic Digital Services"}
           </p>
@@ -155,21 +156,23 @@ export default async function Home({
 
         <div className={styles.industryGrid}>
           {[
-            market === "us" ? "Contractors" : "Handwerksbetriebe",
-            market === "us" ? "Plumbing & HVAC" : "Sanitär- und Heizungsbetriebe",
-            market === "us" ? "Electricians" : "Elektriker",
-            market === "us" ? "Roofing" : "Dachdecker",
-            market === "us" ? "Painting" : "Malerbetriebe",
-            market === "us" ? "Landscaping" : "Garten- und Landschaftsbau",
-            market === "us" ? "Auto repair" : "KFZ-Werkstätten",
-            market === "us" ? "Barbershops" : "Friseure und Barbershops",
-            market === "us" ? "Beauty salons" : "Kosmetikstudios",
-            market === "us" ? "Tattoo studios" : "Tattoo-Studios",
-            market === "us" ? "Local service businesses" : "Weitere lokale Dienstleistungsbetriebe",
+            { label: market === "us" ? "Contractors" : "Handwerksbetriebe", icon: "🧱" },
+            { label: market === "us" ? "Plumbing & HVAC" : "Sanitär- und Heizungsbetriebe", icon: "🔧" },
+            { label: market === "us" ? "Electricians" : "Elektriker", icon: "⚡" },
+            { label: market === "us" ? "Roofing" : "Dachdecker", icon: "🏠" },
+            { label: market === "us" ? "Painting" : "Malerbetriebe", icon: "🎨" },
+            { label: market === "us" ? "Landscaping" : "Garten- und Landschaftsbau", icon: "🌿" },
+            { label: market === "us" ? "Auto repair" : "KFZ-Werkstätten", icon: "🚗" },
+            { label: market === "us" ? "Barbershops" : "Friseure und Barbershops", icon: "✂️" },
+            { label: market === "us" ? "Beauty salons" : "Kosmetikstudios", icon: "💇‍♀️" },
+            { label: market === "us" ? "Tattoo studios" : "Tattoo-Studios", icon: "✒️" },
+            { label: market === "us" ? "Construction & renovation" : "Bau- und Renovierungsbetriebe", icon: "🏗️" },
+            { label: market === "us" ? "Cleaning businesses" : "Reinigungsunternehmen", icon: "🧽" },
+            { label: market === "us" ? "Local service businesses" : "Weitere lokale Dienstleistungsbetriebe", icon: "⭐" },
           ].map((industry) => (
-            <div key={industry} className={styles.industryItem}>
-              <span className={styles.industryIcon} aria-hidden="true">✦</span>
-              <span>{industry}</span>
+            <div key={industry.label} className={styles.industryItem}>
+              <span className={styles.industryIcon} aria-hidden="true">{industry.icon}</span>
+              <span>{industry.label}</span>
             </div>
           ))}
         </div>

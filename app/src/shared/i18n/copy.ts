@@ -368,13 +368,13 @@ const COPY: Record<MarketCode, MarketCopy> = {
       },
     },
     landing: {
-      metadataTitle: "Nie wieder eine Kundenanfrage verlieren",
+      metadataTitle: "Varnito – Kundenanfragen sichern für Handwerk & Service",
       siteDescription:
-        "Varnito hilft Handwerks- und Dienstleistungsbetrieben, Kundenanfragen automatisch zu bestätigen, nachzufassen und Termine zu erinnern – ohne kompliziertes CRM.",
-      kicker: "Varnito für Handwerk und lokale Dienstleister",
+        "Automatische Anfragebestätigungen, Follow-ups und Terminerinnerungen für Handwerker und Dienstleister. Varnito 30 Tage kostenlos testen.",
+      kicker: "FÜR HANDWERK & DIENSTLEISTUNGEN",
       heroTitle: "Nie wieder eine Kundenanfrage verlieren.",
       heroLead:
-        "Varnito hilft Ihnen, eingehende Anfragen automatisch zu bestätigen, rechtzeitig nachzufassen und wichtige Termine zu erinnern – ohne kompliziertes CRM oder manuellen Aufwand im Alltag.",
+        "Varnito hilft Ihnen, Kundenanfragen automatisch zu bestätigen, rechtzeitig nachzufassen und Ihre Kunden an Termine zu erinnern. Ohne kompliziertes CRM.",
       primaryCta: "30 Tage kostenlos testen",
       secondaryCta: "Demo ansehen",
       supporting: "Keine Einrichtungskosten. Keine Kreditkarte. Keine automatische Abbuchung nach der Testphase.",
@@ -387,7 +387,7 @@ const COPY: Record<MarketCode, MarketCopy> = {
       problemEyebrow: "Das Problem",
       problemTitle: "Für welche Branchen Varnito entwickelt wurde – und welches Problem es löst.",
       problemItems: [
-        "Varnito wurde für Handwerksbetriebe, Sanitär- und Heizungsfirmen, Elektriker, Dachdecker, Malerbetriebe, Garten- und Landschaftsbau, KFZ-Werkstätten, Friseure, Barbershops, Kosmetikstudios, Tattoo-Studios und andere lokale Dienstleister entwickelt.",
+        "Varnito wurde für Handwerksbetriebe, Sanitär- und Heizungsfirmen, Elektriker, Dachdecker, Malerbetriebe, Garten- und Landschaftsbau, KFZ-Werkstätten, Friseure, Barbershops, Kosmetikstudios, Tattoo-Studios, Bau- und Renovierungsbetriebe, Reinigungsunternehmen und andere lokale Dienstleister entwickelt.",
         "Viele ernsthafte Kundenanfragen gehen verloren, weil sie nicht schnell genug bestätigt, nachverfolgt oder an den richtigen Zeitpunkt erinnert werden. Varnito sorgt für eine klare, automatische Absicherung der Anfrage- und Follow-up-Kette.",
       ],
       solutionEyebrow: "Warum Varnito",
@@ -608,13 +608,13 @@ const COPY: Record<MarketCode, MarketCopy> = {
       },
     },
     landing: {
-      metadataTitle: "Never miss a customer inquiry again",
+      metadataTitle: "Varnito – Lead Follow-Up for Local Service Businesses",
       siteDescription:
-        "Varnito helps contractors and service businesses confirm, follow up, and remember customer inquiries automatically without a complicated CRM.",
-      kicker: "Varnito for contractors and local service businesses",
+        "Automate inquiry confirmations, lead follow-ups and appointment reminders for contractors and local service businesses. Try Varnito free for 30 days.",
+      kicker: "BUILT FOR CONTRACTORS & SERVICE BUSINESSES",
       heroTitle: "Never miss a customer inquiry again.",
       heroLead:
-        "Varnito helps you automatically confirm incoming inquiries, follow up in time, and remind customers about upcoming appointments — without the complexity of a heavy CRM.",
+        "Varnito helps you automatically confirm customer inquiries, follow up before leads go cold, and remind customers about upcoming appointments. No complicated CRM.",
       primaryCta: "Try Varnito free for 30 days",
       secondaryCta: "View demo",
       supporting: "No setup fees. No credit card required. No automatic charge after the trial.",
@@ -627,7 +627,7 @@ const COPY: Record<MarketCode, MarketCopy> = {
       problemEyebrow: "The problem",
       problemTitle: "For which industries Varnito was built — and what problem it solves.",
       problemItems: [
-        "Varnito was built for contractors, plumbers, HVAC companies, electricians, roofing companies, painting businesses, landscaping companies, auto repair shops, barbershops, beauty salons, tattoo studios, and other local service businesses.",
+        "Varnito was built for contractors, plumbers, HVAC companies, electricians, roofing companies, painting businesses, landscaping companies, auto repair shops, barbershops, beauty salons, tattoo studios, construction and renovation firms, cleaning companies, and other local service businesses.",
         "Many serious customer inquiries are lost because they are not confirmed quickly enough, not followed up on time, or not reactivated when needed. Varnito adds a clear, automated safety net to that process.",
       ],
       solutionEyebrow: "Why Varnito",
