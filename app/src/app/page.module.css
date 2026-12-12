@@ -183,7 +183,8 @@
 
 .featureGrid,
 .realityGrid,
-.stepsGrid {
+.stepsGrid,
+.industryGrid {
   display: grid;
   gap: 20px;
   margin: 22px auto 0;
@@ -201,9 +202,14 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.industryGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .featureCard,
 .stepCard,
-.realityCard {
+.realityCard,
+.industryItem {
   display: grid;
   gap: 10px;
   padding: 22px 18px;
@@ -212,6 +218,34 @@
   background: rgba(10, 12, 18, 0.78);
   text-align: center;
   justify-items: center;
+}
+
+.industryItem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 72px;
+  font-weight: 600;
+}
+
+.industryIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: var(--gold);
+  font-size: 1.05rem;
+}
+
+.productAttribution {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: var(--gold);
 }
 
 .featureCard h3,
@@ -421,13 +455,15 @@
 
   .featureGrid,
   .stepsGrid,
-  .realityGrid {
+  .realityGrid,
+  .industryGrid {
     width: min(100%, 1180px);
     max-width: 1180px;
   }
 
   .featureGrid,
-  .stepsGrid {
+  .stepsGrid,
+  .industryGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -457,7 +493,8 @@
 
   .featureGrid,
   .realityGrid,
-  .stepsGrid {
+  .stepsGrid,
+  .industryGrid {
     grid-template-columns: 1fr;
     width: 100%;
     max-width: 100%;
