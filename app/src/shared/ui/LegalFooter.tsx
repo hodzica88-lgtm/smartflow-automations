@@ -15,6 +15,10 @@ export default async function LegalFooter() {
     { href: "/kontakt", label: copy.shared.legalLinks.contact },
   ] as const;
 
+  const productByLine = market === "us"
+    ? "Varnito — a product by Hodzic Digital Services"
+    : "Varnito – ein Produkt von Hodzic Digital Services";
+
   return (
     <footer style={{ width: "min(100%, 78rem)", margin: "0 auto", padding: "2.5rem 1.25rem 2rem", color: "var(--muted)" }}>
       <div style={{ display: "grid", gap: 16, borderTop: "1px solid var(--border)", paddingTop: 20 }}>
@@ -24,6 +28,7 @@ export default async function LegalFooter() {
             {config.legalContactEmail}
           </a>
         </div>
+        <div style={{ color: "var(--muted)", fontSize: 14, fontWeight: 600, letterSpacing: "0.01em" }}>{productByLine}</div>
         <nav aria-label={copy.shared.legalNavLabel} style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
           {legalLinks.map((entry) => (
             <Link key={entry.href} href={entry.href} style={{ color: "var(--text)", fontWeight: 600, border: "1px solid var(--border)", borderRadius: 999, padding: "8px 12px", background: "rgba(255,255,255,0.02)" }}>
