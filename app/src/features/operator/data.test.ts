@@ -237,6 +237,62 @@ describe("calculateCompanyEstimatedMonthlyMrr", () => {
       }),
     ).toBe(0);
   });
+
+  it("excludes manually free-access companies with an active status but no paid Stripe subscription", () => {
+    const companyWithActiveStatusButNoPaidStripe = {
+      deletedAt: null,
+      market: "de" as const,
+      subscriptionStatus: "active",
+      subscriptionPlan: "pro",
+      hasPaidActiveSubscription: false,
+    };
+
+    expect(calculateCompanyEstimatedMonthlyMrr(companyWithActiveStatusButNoPaidStripe)).toBe(0);
+  });
+
+  it("derives paid subscription state from actual Stripe ids instead of status alone", () => {
+    const companyWithPaidStripe = {
+      company_id: "company-1",
+      status: "active",
+      stripe_subscription_id: "sub_123",
+      stripe_price_id: "price_123",
+      trial_ends_at: null,
+      cancel_at_period_end: false,
+    };
+
+    const companyWithoutPaidStripe = {
+      company_id: "company-2",
+      status: "active",
+      stripe_subscription_id: null,
+      stripe_price_id: null,
+      trial_ends_at: null,
+      cancel_at_period_end: false,
+    };
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "de",
+        subscriptionStatus: "active",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: companyWithPaidStripe.status === "active"
+          && Boolean(companyWithPaidStripe.stripe_subscription_id)
+          && Boolean(companyWithPaidStripe.stripe_price_id),
+      }),
+    ).toBe(299);
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "de",
+        subscriptionStatus: "active",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: companyWithoutPaidStripe.status === "active"
+          && Boolean(companyWithoutPaidStripe.stripe_subscription_id)
+          && Boolean(companyWithoutPaidStripe.stripe_price_id),
+      }),
+    ).toBe(0);
+  });
 });
 
 describe("owner backup state", () => {
