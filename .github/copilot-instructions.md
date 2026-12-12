@@ -67,13 +67,3 @@ If a task cannot be completed while complying with these rules, work must stop a
 
 Unauthorized changes, removals, or bypasses of these rules are expressly prohibited.
 
-## CURRENT ASSIGNMENT
-
-- Store these rules permanently in `.github/copilot-instructions.md`.
-- Verify all rules are fully included.
-- Commit and push to the current working branch.
-- Do not modify any other files.
-- No build.
-- No deployment.
-- No credential changes.
-- No iOS app changes.
