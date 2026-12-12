@@ -227,7 +227,7 @@ const COPY: Record<MarketCode, MarketCopy> = {
       auth: {
         registrationEyebrow: "Varnito",
         registrationTitle: "Registrierung starten",
-        registrationLead: "Erstellen Sie Ihr Konto und legen Sie Ihre Firma an. Die 30 kostenlosen Tage beginnen erst nach dem Stripe-Checkout, in dem eine Zahlungsmethode hinterlegt wird.",
+        registrationLead: "Erstellen Sie Ihr Konto und legen Sie Ihre Firma an. Die kostenlose Testphase beginnt automatisch nach erfolgreicher Einrichtung und benötigt keine Kreditkarte oder Zahlungsdaten.",
         registrationPrice: "299 € / Monat",
         registrationTaxNote: "zzgl. gesetzlicher Umsatzsteuer",
         registrationLoginCta: "Zum Login",
@@ -466,7 +466,7 @@ const COPY: Record<MarketCode, MarketCopy> = {
       auth: {
         registrationEyebrow: "Varnito",
         registrationTitle: "Start registration",
-        registrationLead: "Create your account and set up your company. The 30 free days start only after Stripe checkout, where a payment method is added.",
+        registrationLead: "Create your account and set up your company. The one-time free trial starts automatically after successful setup and requires no credit card or payment details.",
         registrationPrice: "$399 / month",
         registrationTaxNote: "Taxes calculated at checkout where applicable.",
         registrationLoginCta: "Go to login",
@@ -676,7 +676,7 @@ const COPY: Record<MarketCode, MarketCopy> = {
       faq: [
         { question: "What is Varnito?", answer: "Varnito is a lightweight lead workflow tool for service businesses that want incoming inquiries to stay visible and easy to act on." },
         { question: "Is Varnito a CRM?", answer: "No. Varnito stays focused on new inquiry follow-up and does not replace your existing CRM or workflow." },
-        { question: "How does the 30-day trial work?", answer: "Create your account, test Varnito with real inquiries, and decide whether you want to keep it after the trial period." },
+        { question: "How does the 30-day trial work?", answer: "Create your account, try Varnito free for 30 days without a credit card or payment details, and decide whether you want to keep it with a voluntary paid plan after the trial period." },
         { question: "Do prices include taxes?", answer: "No. Applicable taxes are calculated during checkout based on the customer's location." },
         { question: "Do I need to replace my website?", answer: "No. Varnito works alongside your current website and lead flow." },
         { question: "Can team members collaborate?", answer: "Yes. You can invite staff and keep the inquiry workflow visible across the team." },

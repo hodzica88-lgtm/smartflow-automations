@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from "next";
 import { SITE_NAME } from "@/shared/config/site";
 import { getMarketCopy } from "@/shared/i18n/copy";
 import { getRequestMarket } from "@/shared/i18n/request";
+import { AnalyticsConsentBanner } from "@/shared/ui/AnalyticsConsentBanner";
+import { PostHogProvider } from "@/shared/ui/PostHogProvider";
 import PublicSiteHelp from "@/shared/ui/PublicSiteHelp";
 
 import "./globals.css";
@@ -60,7 +62,10 @@ export default async function RootLayout({
   return (
     <html lang={config.language}>
       <body>
-        {children}
+        <PostHogProvider>
+          {children}
+          <AnalyticsConsentBanner />
+        </PostHogProvider>
         <PublicSiteHelp market={market} />
       </body>
     </html>

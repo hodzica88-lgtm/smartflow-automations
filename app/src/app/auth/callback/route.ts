@@ -1,5 +1,8 @@
+import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { trackAnalyticsEvent } from "@/features/analytics/events";
+import { hasAnalyticsConsent } from "@/features/analytics/posthog.shared";
 import { ensureUserProfile } from "@/features/auth/profile";
 import {
   resolveAuthRedirectBase,
@@ -55,6 +58,21 @@ export async function GET(request: NextRequest) {
   } catch {
     await supabase.auth.signOut();
     return NextResponse.redirect(failureUrl);
+  }
+
+  try {
+    await trackAnalyticsEvent({
+      eventName: "registration_completed",
+      market,
+      isAuthenticated: true,
+      metadata: {
+        source: source || "direct",
+        hasConsent: hasAnalyticsConsent(),
+        userCreatedViaEmailConfirmation: true,
+      },
+    });
+  } catch {
+    // Telemetry is best-effort and must never block account confirmation.
   }
 
   // The onboarding page routes owners, invited members and operators to the right place.

@@ -65,7 +65,7 @@ export default async function AgbPage() {
         <h2 style={{ margin: 0, fontSize: 20 }}>{isUs ? "Services and term" : "Leistung und Laufzeit"}</h2>
         <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7, color: "var(--muted)" }}>
           <li>{isUs ? "Varnito is provided as cloud-based software for lead capture and team processing." : "Varnito wird als cloudbasierte Software zur Lead-Erfassung und Team-Bearbeitung bereitgestellt."}</li>
-          <li>{isUs ? "New companies start with a trial period according to the offer shown on the applicable sales page." : "Neue Firmen starten mit einer Testphase entsprechend der jeweils ausgewiesenen Angebotsseite."}</li>
+          <li>{isUs ? "New companies receive a 30-day free trial without requiring a payment method. The trial does not convert into a paid subscription automatically; any paid upgrade remains voluntary." : "Neue Firmen erhalten eine 30-tägige kostenlose Testphase ohne Hinterlegung von Zahlungsdaten. Die Testphase wandelt sich nicht automatisch in ein kostenpflichtiges Abonnement um; ein kostenpflichtiges Upgrade bleibt freiwillig."}</li>
           <li>{isUs ? "After the trial period ends, the selected subscription continues on a monthly basis until terminated in due time." : "Nach Ablauf der Testphase läuft das gewählte Abonnement monatlich weiter, bis es fristgerecht beendet wird."}</li>
           <li>{isUs ? "Cancellations take effect at the end of the current billing period; already paid periods are not prorated unless mandatory legal rules require otherwise." : "Kündigungen wirken zum Ende der laufenden Abrechnungsperiode; bereits bezahlte Zeiträume werden nicht anteilig erstattet, sofern keine zwingenden gesetzlichen Gründe entgegenstehen."}</li>
         </ul>

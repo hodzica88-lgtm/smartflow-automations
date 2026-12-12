@@ -6,7 +6,6 @@ import type Stripe from "stripe";
 import {
   BILLING_LOOKUP_KEY,
   BILLING_ROUTE,
-  BILLING_TRIAL_DAYS,
   requireUserCompanyAccess,
   getCompanyBillingSnapshot,
 } from "@/features/billing/service";
@@ -26,10 +25,6 @@ const redirectBillingError = (message: string): never => {
 };
 
 type CheckoutBilling = Awaited<ReturnType<typeof getCompanyBillingSnapshot>>;
-type CheckoutTrial = { kind: "none" } | { kind: "days"; days: number } | { kind: "until"; unix: number };
-
-// Stripe requires trial_end to be at least 48 hours in the future.
-const MIN_TRIAL_END_LEAD_MS = 48 * 60 * 60 * 1000 + 10 * 60 * 1000;
 const LIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing", "past_due", "unpaid", "paused"]);
 
 const hasLiveSubscription = (billing: CheckoutBilling) => {
@@ -42,29 +37,6 @@ const hasLiveSubscription = (billing: CheckoutBilling) => {
   }
 
   return billing.status === "canceled" && billing.hasAppAccess;
-};
-
-const resolveCheckoutTrial = (billing: CheckoutBilling, now: Date): CheckoutTrial => {
-  if (billing.trialUsedAt || billing.stripeSubscriptionId || billing.status === "active") {
-    return { kind: "none" };
-  }
-
-  // Legacy company with a still-running local trial: keep its end date, never extend it.
-  if (billing.trialStartedAt) {
-    const trialEndsAtMs = billing.trialEndsAt ? Date.parse(billing.trialEndsAt) : Number.NaN;
-
-    if (
-      billing.status === "trialing" &&
-      Number.isFinite(trialEndsAtMs) &&
-      trialEndsAtMs - now.getTime() >= MIN_TRIAL_END_LEAD_MS
-    ) {
-      return { kind: "until", unix: Math.floor(trialEndsAtMs / 1000) };
-    }
-
-    return { kind: "none" };
-  }
-
-  return { kind: "days", days: BILLING_TRIAL_DAYS };
 };
 
 const hasLiveStripeSubscription = async (stripe: Stripe, customerId: string | null) => {
@@ -168,21 +140,7 @@ export async function startBillingCheckoutAction(formData: FormData) {
     },
   };
 
-  const trial = resolveCheckoutTrial(billing, new Date());
-
-  if (trial.kind === "days") {
-    subscriptionData.trial_period_days = trial.days;
-  } else if (trial.kind === "until") {
-    subscriptionData.trial_end = trial.unix;
-  }
-
-  if (trial.kind !== "none") {
-    subscriptionData.trial_settings = {
-      end_behavior: { missing_payment_method: "cancel" },
-    };
-  }
-
-  const shouldGrantTrial = trial.kind !== "none";
+  const shouldGrantTrial = false;
 
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",

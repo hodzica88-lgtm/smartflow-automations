@@ -2,6 +2,8 @@ type PublicEnv = {
   appUrl: string;
   stripePublishableKey?: string;
   vapidPublicKey?: string;
+  posthogPublicKey?: string;
+  posthogHost?: string;
   supabaseAnonKey: string;
   supabaseUrl: string;
 };
@@ -25,6 +27,8 @@ type ServerEnv = PublicEnv & {
   vapidSubject?: string;
   stripeSecretKey?: string;
   stripeWebhookSecret?: string;
+  posthogApiKey?: string;
+  posthogHost?: string;
   supabaseServiceRoleKey: string;
   internalApiSecret?: string;
   operatorUserIds: string[];
@@ -97,6 +101,10 @@ export const publicEnv: PublicEnv = {
     process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() || undefined,
   vapidPublicKey:
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() || undefined,
+  posthogPublicKey:
+    process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim() || undefined,
+  posthogHost:
+    process.env.NEXT_PUBLIC_POSTHOG_HOST?.trim() || "https://eu.i.posthog.com",
   supabaseAnonKey: getRequiredPublicEnv(
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
@@ -154,6 +162,8 @@ export const loadServerEnv = (): ServerEnv => {
     vapidSubject: getOptionalEnv("VAPID_SUBJECT"),
     stripeSecretKey: getOptionalEnv("STRIPE_SECRET_KEY"),
     stripeWebhookSecret: getOptionalEnv("STRIPE_WEBHOOK_SECRET"),
+    posthogApiKey: getOptionalEnv("POSTHOG_API_KEY"),
+    posthogHost: getOptionalEnv("POSTHOG_HOST") || "https://eu.i.posthog.com",
     supabaseServiceRoleKey: getRequiredEnv("SUPABASE_SERVICE_ROLE_KEY"),
     internalApiSecret: getOptionalEnv("INTERNAL_API_SECRET"),
     operatorUserIds: getListEnv("OPERATOR_USER_IDS"),

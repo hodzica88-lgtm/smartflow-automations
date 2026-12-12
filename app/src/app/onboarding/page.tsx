@@ -124,6 +124,7 @@ export default async function OnboardingPage({
               className={styles.input}
               name="website"
               placeholder="https://example.com"
+              required
               type="url"
             />
           </label>
