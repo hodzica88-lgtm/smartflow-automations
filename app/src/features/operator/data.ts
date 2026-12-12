@@ -485,9 +485,37 @@ const mapCompanyOverview = (company: RawCompanyOverview): OperatorCompany => ({
 });
 
 const ESTIMATED_MONTHLY_MRR_BY_MARKET = {
-  de: 99,
-  us: 119,
+  de: 299,
+  us: 399,
 } as const;
+
+export const calculateCompanyEstimatedMonthlyMrr = ({
+  deletedAt,
+  market,
+  subscriptionStatus,
+  subscriptionPlan,
+  hasPaidActiveSubscription,
+}: {
+  deletedAt: string | null;
+  market: "de" | "us" | "unknown";
+  subscriptionStatus: string | null;
+  subscriptionPlan: string | null;
+  hasPaidActiveSubscription: boolean;
+}) => {
+  if (deletedAt !== null || market === "unknown") {
+    return 0;
+  }
+
+  if (!hasPaidActiveSubscription || subscriptionStatus !== "active") {
+    return 0;
+  }
+
+  if (!subscriptionPlan || subscriptionPlan.toLowerCase() === "free") {
+    return 0;
+  }
+
+  return ESTIMATED_MONTHLY_MRR_BY_MARKET[market];
+};
 
 const getMarketForCompany = (
   companyId: string,
@@ -667,12 +695,17 @@ export const getOperatorDashboardData = async (): Promise<OperatorDashboardData>
       const overview = mapCompanyOverview(entry);
       const market = getMarketForCompany(overview.id, latestCompanyMarkets);
       const subscription = subscriptionsByCompanyId.get(overview.id);
+      const hasPaidActiveSubscription = Boolean(
+        subscription && subscription.status === "active",
+      );
 
-      const estimatedMrr =
-        (overview.subscriptionStatus === "active" || overview.subscriptionStatus === "trialing") &&
-        market !== "unknown"
-          ? ESTIMATED_MONTHLY_MRR_BY_MARKET[market]
-          : 0;
+      const estimatedMrr = calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: overview.deletedAt,
+        market,
+        subscriptionStatus: overview.subscriptionStatus,
+        subscriptionPlan: overview.subscriptionPlan,
+        hasPaidActiveSubscription,
+      });
 
       return {
         ...overview,

@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 import OwnerControlCenterPage from "@/app/operator/owner/page";
 import {
+  calculateCompanyEstimatedMonthlyMrr,
   deriveBackupStatus,
   fetchAllAnalyticsEventsForQuery,
   normalizeBackupTimestamp,
@@ -179,6 +182,60 @@ describe("fetchAllAnalyticsEventsForQuery", () => {
     };
 
     await expect(fetchAllAnalyticsEventsForQuery<{ id: number }>(query)).rejects.toMatchObject({ message: "backend failure" });
+  });
+});
+
+describe("calculateCompanyEstimatedMonthlyMrr", () => {
+  it("counts only active paid subscriptions and keeps EUR/USD separate", () => {
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "de",
+        subscriptionStatus: "active",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: true,
+      }),
+    ).toBe(299);
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "us",
+        subscriptionStatus: "active",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: true,
+      }),
+    ).toBe(399);
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "de",
+        subscriptionStatus: "trialing",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: false,
+      }),
+    ).toBe(0);
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "de",
+        subscriptionStatus: "active",
+        subscriptionPlan: "free",
+        hasPaidActiveSubscription: true,
+      }),
+    ).toBe(0);
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: "2026-01-01T00:00:00.000Z",
+        market: "de",
+        subscriptionStatus: "active",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: true,
+      }),
+    ).toBe(0);
   });
 });
 
