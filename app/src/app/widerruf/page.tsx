@@ -41,8 +41,8 @@ export default async function WiderrufPage() {
         <h2 style={{ margin: 0, fontSize: 20 }}>{isUs ? "Scope" : "Geltungsbereich"}</h2>
         <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.7 }}>
           {isUs
-            ? "If Varnito is offered to consumers in the future, the cancellation notice, model withdrawal form, and related processes must be added before this offering is launched."
-            : "Sollte Varnito künftig gegenüber Verbrauchern angeboten werden, müssen Widerrufsbelehrung, Muster-Widerrufsformular und die zugehörigen Prozesse vor Freischaltung dieses Angebots ergänzt werden."}
+            ? "The current business model is directed only at companies. A free 30-day trial does not require payment details and does not automatically convert into a paid subscription. Any paid subscription remains voluntary and may be completed separately. If Varnito is offered to consumers in the future, the cancellation notice, model withdrawal form, and related processes must be added before this offering is launched."
+            : "Das aktuelle Angebotsmodell richtet sich nur an Unternehmen. Eine kostenlose 30-Tage-Testphase erfordert keine Zahlungsdaten und wandelt sich nicht automatisch in ein kostenpflichtiges Abonnement um. Ein kostenpflichtiges Abonnement bleibt freiwillig und kann separat abgeschlossen werden. Sollte Varnito künftig gegenüber Verbrauchern angeboten werden, müssen Widerrufsbelehrung, Muster-Widerrufsformular und die zugehörigen Prozesse vor Freischaltung dieses Angebots ergänzt werden."}
         </p>
       </section>
 

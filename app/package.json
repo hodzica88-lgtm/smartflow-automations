@@ -17,9 +17,13 @@
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.108.2",
     "next": "16.2.9",
+    "posthog-js": "^1.458.0",
+    "posthog-node": "^6.8.3",
+    "psl": "^1.15.0",
     "qrcode.react": "^4.2.0",
     "react": "19.2.7",
     "react-dom": "19.2.7",
+    "server-only": "^0.0.1",
     "stripe": "^22.4.0",
     "web-push": "^3.6.7",
     "xlsx": "^0.18.5"

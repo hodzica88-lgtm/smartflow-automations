@@ -3,9 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   exchange: vi.fn(),
   verify: vi.fn(),
+  analytics: vi.fn(),
 }));
 
 vi.mock("@/features/auth/profile", () => ({ ensureUserProfile: vi.fn(async () => undefined) }));
+vi.mock("@/features/analytics/events", () => ({
+  trackAnalyticsEvent: state.analytics,
+}));
 vi.mock("@/shared/i18n/request", () => ({
   getRequestMarket: vi.fn(async () => ({
     market: "de",
@@ -33,6 +37,7 @@ describe("auth callback", () => {
   beforeEach(() => {
     state.exchange.mockReset();
     state.verify.mockReset();
+    state.analytics.mockReset();
     vi.mocked(ensureUserProfile).mockClear();
   });
 
@@ -43,6 +48,13 @@ describe("auth callback", () => {
 
     expect(response.headers.get("location")).toBe("https://varnito.de/onboarding?source=ads");
     expect(ensureUserProfile).toHaveBeenCalledOnce();
+    expect(state.analytics).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventName: "registration_completed",
+        market: "de",
+        isAuthenticated: true,
+      }),
+    );
   });
 
   it("confirms via token hash for signup only", async () => {

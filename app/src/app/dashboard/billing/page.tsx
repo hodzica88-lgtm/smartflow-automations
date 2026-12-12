@@ -99,6 +99,11 @@ export default async function BillingPage({ searchParams }: BillingPageProps) {
         <p className={styles.copy}>
           {getStatusText(copy, resolvedSearchParams?.billing ?? billing.lockReason)}
         </p>
+        <p className={styles.copy} style={{ marginTop: 8, opacity: 0.9 }}>
+          {market === "us"
+            ? "Varnito — a product by Hodzic Digital Services"
+            : "Varnito – ein Produkt von Hodzic Digital Services"}
+        </p>
       </header>
 
       {resolvedSearchParams?.success ? (

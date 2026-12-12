@@ -113,6 +113,10 @@ export default async function Home({
           <div className={styles.heroBrand}>
             <VarnitoLogo />
           </div>
+          <p className={styles.heroKicker}>{copy.kicker}</p>
+          <p className={styles.productAttribution}>
+            {market === "us" ? "A product by Hodzic Digital Services" : "Ein Produkt von Hodzic Digital Services"}
+          </p>
           <h1>{copy.heroTitle}</h1>
           <p className={styles.lead}>
             {copy.heroLead}
@@ -138,100 +142,90 @@ export default async function Home({
         </div>
 
         <div className={styles.proseBlock}>
-          <p>
-            {market === "us"
-              ? "Maybe it is a small repair. Maybe it is a $5,000 job. The problem is the same: once a serious inquiry is forgotten or answered too late, you may never get the opportunity back."
-              : "Vielleicht geht es um einen kleinen Auftrag. Vielleicht um mehrere Tausend Euro. Das Problem bleibt gleich: Wird eine ernsthafte Anfrage vergessen oder zu spät bearbeitet, ist die Chance möglicherweise weg."}
-          </p>
-          <p className={styles.emphasis}>
-            {market === "us"
-              ? "You already did the hard part — getting the customer to contact you."
-              : "Den schwierigen Teil haben Sie bereits geschafft: Der Kunde hat Sie kontaktiert."}
-          </p>
+          {copy.problemItems.map((item) => (
+            <p key={item}>{item}</p>
+          ))}
         </div>
       </section>
 
-      <section className={styles.section} aria-labelledby="demo-title">
+      <section className={styles.section} aria-labelledby="industry-title">
         <div className={styles.sectionHeading}>
-          <h2 id="demo-title">{market === "us" ? "See it in action" : "Varnito live ansehen"}</h2>
+          <p className={styles.sectionEyebrow}>{market === "us" ? "Industries" : "Branchen"}</p>
+          <h2 id="industry-title">{market === "us" ? "Built for businesses like yours." : "Entwickelt für Betriebe wie Ihren."}</h2>
         </div>
 
-        <div className={styles.actions}>
-          <Link className={styles.primaryButton} href={demoHref}>
-            {market === "us" ? "View demo" : "Demo ansehen"}
-          </Link>
+        <div className={styles.industryGrid}>
+          {[
+            { label: market === "us" ? "Contractors" : "Handwerksbetriebe", icon: "🧱" },
+            { label: market === "us" ? "Plumbing & HVAC" : "Sanitär- und Heizungsbetriebe", icon: "🔧" },
+            { label: market === "us" ? "Electricians" : "Elektriker", icon: "⚡" },
+            { label: market === "us" ? "Roofing" : "Dachdecker", icon: "🏠" },
+            { label: market === "us" ? "Painting" : "Malerbetriebe", icon: "🎨" },
+            { label: market === "us" ? "Landscaping" : "Garten- und Landschaftsbau", icon: "🌿" },
+            { label: market === "us" ? "Auto repair" : "KFZ-Werkstätten", icon: "🚗" },
+            { label: market === "us" ? "Barbershops" : "Friseure und Barbershops", icon: "✂️" },
+            { label: market === "us" ? "Beauty salons" : "Kosmetikstudios", icon: "💇‍♀️" },
+            { label: market === "us" ? "Tattoo studios" : "Tattoo-Studios", icon: "✒️" },
+            { label: market === "us" ? "Construction & renovation" : "Bau- und Renovierungsbetriebe", icon: "🏗️" },
+            { label: market === "us" ? "Cleaning businesses" : "Reinigungsunternehmen", icon: "🧽" },
+            { label: market === "us" ? "Local service businesses" : "Weitere lokale Dienstleistungsbetriebe", icon: "⭐" },
+          ].map((industry) => (
+            <div key={industry.label} className={styles.industryItem}>
+              <span className={styles.industryIcon} aria-hidden="true">{industry.icon}</span>
+              <span>{industry.label}</span>
+            </div>
+          ))}
         </div>
       </section>
 
       <section className={styles.section} aria-labelledby="keep-tools-title">
         <div className={styles.sectionHeading}>
-          <h2 id="keep-tools-title">{market === "us" ? "You do not need another complicated system." : "Sie brauchen kein weiteres kompliziertes System."}</h2>
+          <p className={styles.sectionEyebrow}>{copy.solutionEyebrow}</p>
+          <h2 id="keep-tools-title">{copy.solutionTitle}</h2>
         </div>
 
         <div className={styles.featureGrid}>
-          <article className={styles.featureCard}>
-            <h3>{market === "us" ? "Keep your website" : "Website behalten"}</h3>
-            <p>{market === "us" ? "Varnito works with the inquiry flow you already have." : "Varnito ergänzt den Anfrageprozess, den Sie bereits nutzen."}</p>
-          </article>
-          <article className={styles.featureCard}>
-            <h3>{market === "us" ? "Keep your existing tools" : "Bestehende Systeme behalten"}</h3>
-            <p>{market === "us" ? "Varnito does not ask you to replace your CRM, calendar, or daily workflow." : "CRM, Kalender und Arbeitsabläufe müssen nicht ersetzt werden."}</p>
-          </article>
-          <article className={styles.featureCard}>
-            <h3>{market === "us" ? "Add the missing safety net" : "Die fehlende Absicherung ergänzen"}</h3>
-            <p>{market === "us" ? "New inquiries stay visible so your team knows what still needs attention." : "Neue Anfragen bleiben sichtbar und Ihr Team erkennt, was noch bearbeitet werden muss."}</p>
-          </article>
+          {copy.solutionSteps.map((step) => (
+            <article key={step.title} className={styles.featureCard}>
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+            </article>
+          ))}
         </div>
 
-        <p className={styles.sectionLead}>
-          {market === "us"
-            ? "Varnito focuses on one job: helping your team keep new opportunities from slipping through the cracks."
-            : "Varnito konzentriert sich bewusst auf eine Aufgabe: Neue Kundenchancen sollen im Alltag nicht untergehen."}
-        </p>
+        <p className={styles.sectionLead}>{market === "us" ? "Varnito keeps the complexity where it belongs: outside your daily customer workflow." : "Varnito hält die Komplexität dort, wo sie hingehört: außerhalb des täglichen Kundenflusses."}</p>
       </section>
 
       <section className={styles.section} aria-labelledby="real-life-title">
         <div className={styles.sectionHeading}>
-          <h2 id="real-life-title">{market === "us" ? "Leads do not wait until you are sitting at a desk." : "Anfragen kommen nicht nur dann, wenn Sie gerade am Schreibtisch sitzen."}</h2>
+          <p className={styles.sectionEyebrow}>{copy.viewsEyebrow}</p>
+          <h2 id="real-life-title">{copy.viewsTitle}</h2>
         </div>
 
         <div className={styles.realityGrid}>
-          <div className={styles.realityCard}>{market === "us" ? "You’re on a job." : "Sie sind beim Kunden."}</div>
-          <div className={styles.realityCard}>{market === "us" ? "You’re driving." : "Sie sind unterwegs."}</div>
-          <div className={styles.realityCard}>{market === "us" ? "The office is busy." : "Im Büro ist viel los."}</div>
-          <div className={styles.realityCard}>{market === "us" ? "It’s after business hours." : "Die Anfrage kommt nach Feierabend."}</div>
+          {copy.views.map((view) => (
+            <div key={view.title} className={styles.realityCard}>
+              <strong>{view.title}</strong>
+              <span>{view.text}</span>
+            </div>
+          ))}
         </div>
-
-        <p className={styles.sectionLead}>
-          {market === "us" ? "The inquiry still needs to be seen." : "Die Anfrage muss trotzdem gesehen werden."}
-        </p>
       </section>
 
       <section className={styles.section} aria-labelledby="simple-title">
         <div className={styles.sectionHeading}>
-          <h2 id="simple-title">{market === "us" ? "Simple on purpose." : "Bewusst einfach."}</h2>
+          <p className={styles.sectionEyebrow}>{copy.benefitsEyebrow}</p>
+          <h2 id="simple-title">{copy.benefitsTitle}</h2>
         </div>
 
         <div className={styles.stepsGrid}>
-          <article className={styles.stepCard}>
-            <span className={styles.stepNumber}>01</span>
-            <h3>{market === "us" ? "A lead comes in" : "Eine Anfrage kommt rein"}</h3>
-          </article>
-          <article className={styles.stepCard}>
-            <span className={styles.stepNumber}>02</span>
-            <h3>{market === "us" ? "Your team gets alerted" : "Ihr Team wird informiert"}</h3>
-          </article>
-          <article className={styles.stepCard}>
-            <span className={styles.stepNumber}>03</span>
-            <h3>{market === "us" ? "Everyone can see what happens next" : "Alle sehen, was als Nächstes zu tun ist"}</h3>
-          </article>
+          {copy.benefits.map((benefit, index) => (
+            <article key={benefit} className={styles.stepCard}>
+              <span className={styles.stepNumber}>{String(index + 1).padStart(2, "0")}</span>
+              <h3>{benefit}</h3>
+            </article>
+          ))}
         </div>
-
-        <p className={styles.supportingText}>
-          {market === "us"
-            ? "No giant CRM rollout. No new sales process to learn. Just a clearer way to make sure inquiries get handled."
-            : "Keine riesige CRM-Einführung. Kein neuer Vertriebsprozess, den das Team erst lernen muss. Einfach mehr Klarheit bei neuen Anfragen."}
-        </p>
       </section>
 
       <section className={`${styles.section} ${styles.trialSection}`} aria-labelledby="trial-title">
@@ -242,12 +236,12 @@ export default async function Home({
 
         <p className={styles.supportingText}>
           {market === "us"
-            ? "Use it with real inquiries. See how your team works with it. Then decide whether you want to keep it."
-            : "Nutzen Sie Varnito mit echten Anfragen. Sehen Sie, wie Ihr Team damit arbeitet. Danach entscheiden Sie, ob Sie es weiter nutzen möchten."}
+            ? "Use Varnito with real inquiries, see how your team works with it, and decide whether it belongs in your day-to-day process."
+            : "Nutzen Sie Varnito mit echten Anfragen, sehen Sie, wie Ihr Team damit arbeitet, und entscheiden Sie dann, ob es in Ihren Alltag passt."}
         </p>
 
         <p className={styles.trialSupport}>
-          {market === "us" ? "You do not have to believe a sales pitch. Test it yourself." : "Sie müssen keinem Werbeversprechen glauben. Testen Sie es selbst."}
+          {market === "us" ? "No credit card required. No setup fees. No automatic charge after the trial." : "Keine Kreditkarte erforderlich. Keine Einrichtungskosten. Keine automatische Abbuchung nach der Testphase."}
         </p>
 
         <div className={styles.actions}>
@@ -259,14 +253,11 @@ export default async function Home({
 
       <section className={`${styles.section} ${styles.pricingSection}`} aria-labelledby="pricing-title">
         <div className={styles.sectionHeading}>
+          <p className={styles.sectionEyebrow}>{copy.pricingEyebrow}</p>
           <h2 id="pricing-title">{copy.pricingTitle}</h2>
         </div>
 
-        <p className={styles.pricingFrame}>
-          {market === "us"
-            ? "If one saved opportunity is worth more than the monthly subscription, Varnito can pay for itself. Your numbers decide."
-            : "Wenn schon eine einzige nicht verlorene Kundenchance mehr wert ist als das Monatsabo, kann sich Varnito rechnen. Entscheidend sind Ihre eigenen Zahlen."}
-        </p>
+        <p className={styles.pricingFrame}>{copy.pricingCopy}</p>
 
         <article className={styles.pricingCard}>
           <div className={styles.priceWrap}>
@@ -276,7 +267,7 @@ export default async function Home({
               <span className={styles.pricePeriod}>{market === "us" ? "per month" : "pro Monat"}</span>
             </div>
             <div className={styles.pricingDetails}>
-              <p>{market === "us" ? "Applicable taxes calculated at checkout." : "zzgl. gesetzlicher USt."}</p>
+              <p>{copy.pricingTaxNote}</p>
               <p>{market === "us" ? "No hidden fees." : "Keine versteckten Gebühren."}</p>
             </div>
           </div>

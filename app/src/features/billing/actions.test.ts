@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 type BillingSnapshotMock = {
   cancelAt: string | null;
   cancelAtPeriodEnd: boolean;
@@ -247,19 +249,23 @@ describe("stripe billing checkout trial", () => {
     return formData;
   };
 
-  it("sets 30-day trial for first checkout and enables automatic tax", async () => {
+  it("keeps paid checkout free of Stripe trial fields and enables automatic tax", async () => {
     await expect(startBillingCheckoutAction(createCheckoutFormData())).rejects.toThrow(
       "REDIRECT:https://checkout.stripe.test/session_1",
     );
 
     const subscriptionData = (state.checkoutPayload?.subscription_data ?? {}) as {
       trial_period_days?: number;
+      trial_end?: number;
+      trial_settings?: unknown;
     };
-    expect(subscriptionData.trial_period_days).toBe(30);
+    expect(subscriptionData.trial_period_days).toBeUndefined();
+    expect(subscriptionData.trial_end).toBeUndefined();
+    expect(subscriptionData.trial_settings).toBeUndefined();
     expect(state.checkoutPayload?.automatic_tax).toEqual({ enabled: true });
   });
 
-  it("does not grant second trial when trial_used_at exists", async () => {
+  it("never adds a trial on a voluntary paid checkout even when the local trial flag is unused", async () => {
     state.billingSnapshot.trialUsedAt = new Date().toISOString();
 
     await expect(startBillingCheckoutAction(createCheckoutFormData())).rejects.toThrow(
@@ -268,8 +274,10 @@ describe("stripe billing checkout trial", () => {
 
     const subscriptionData = (state.checkoutPayload?.subscription_data ?? {}) as {
       trial_period_days?: number;
+      trial_end?: number;
     };
     expect(subscriptionData.trial_period_days).toBeUndefined();
+    expect(subscriptionData.trial_end).toBeUndefined();
   });
 
   const getSubscriptionData = () =>
@@ -279,15 +287,15 @@ describe("stripe billing checkout trial", () => {
       trial_settings?: unknown;
     };
 
-  it("requires a payment method and cancels the trial if none is present at its end", async () => {
+  it("requires payment collection for a paid subscription without creating any Stripe trial behavior", async () => {
     await expect(startBillingCheckoutAction(createCheckoutFormData())).rejects.toThrow(
       "REDIRECT:https://checkout.stripe.test/session_1",
     );
 
     expect(state.checkoutPayload?.payment_method_collection).toBe("always");
-    expect(getSubscriptionData().trial_settings).toEqual({
-      end_behavior: { missing_payment_method: "cancel" },
-    });
+    expect(getSubscriptionData().trial_settings).toBeUndefined();
+    expect(getSubscriptionData().trial_period_days).toBeUndefined();
+    expect(getSubscriptionData().trial_end).toBeUndefined();
     expect(state.checkoutPayload?.line_items).toEqual([{ price: "price_test_1", quantity: 1 }]);
   });
 
@@ -351,12 +359,13 @@ describe("stripe billing checkout trial", () => {
     expect(state.subscriptionsUpdatePayload).not.toHaveProperty("status");
   });
 
-  it("allows a retry after an abandoned checkout and still grants the single trial", async () => {
+  it("allows a retry after an abandoned checkout without creating any Stripe trial", async () => {
     await expect(startBillingCheckoutAction(createCheckoutFormData())).rejects.toThrow("REDIRECT:");
     await expect(startBillingCheckoutAction(createCheckoutFormData())).rejects.toThrow(
       "REDIRECT:https://checkout.stripe.test/session_1",
     );
-    expect(getSubscriptionData().trial_period_days).toBe(30);
+    expect(getSubscriptionData().trial_period_days).toBeUndefined();
+    expect(getSubscriptionData().trial_end).toBeUndefined();
   });
 
   it("does not grant a new trial to a company whose legacy local trial already expired", async () => {
@@ -371,7 +380,7 @@ describe("stripe billing checkout trial", () => {
     expect(getSubscriptionData().trial_end).toBeUndefined();
   });
 
-  it("keeps the end date of a still running legacy local trial instead of extending it", async () => {
+  it("keeps the end date of a still running legacy local trial without creating a paid-checkout trial", async () => {
     const endsAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
     state.billingSnapshot.status = "trialing";
     state.billingSnapshot.trialStartedAt = new Date().toISOString();
@@ -380,7 +389,7 @@ describe("stripe billing checkout trial", () => {
     await expect(startBillingCheckoutAction(createCheckoutFormData())).rejects.toThrow(
       "REDIRECT:https://checkout.stripe.test/session_1",
     );
-    expect(getSubscriptionData().trial_end).toBe(Math.floor(endsAt.getTime() / 1000));
+    expect(getSubscriptionData().trial_end).toBeUndefined();
     expect(getSubscriptionData().trial_period_days).toBeUndefined();
   });
   it("uses US checkout locale, currency-matched price and varnito.com return URLs with automatic tax enabled", async () => {

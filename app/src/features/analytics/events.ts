@@ -1,3 +1,12 @@
+import { cookies } from "next/headers";
+
+import { captureServerPosthogEvent } from "@/features/analytics/posthog.server";
+import {
+  ANALYTICS_CONSENT_COOKIE_NAME,
+  ANALYTICS_VISITOR_ID_COOKIE_NAME,
+  getAnalyticsVisitorIdFromCookie,
+  hasAnalyticsConsent,
+} from "@/features/analytics/posthog.shared";
 import { loadServerEnv } from "@/shared/config/env";
 import type { MarketCode } from "@/shared/i18n/market";
 import { createSupabaseServiceRoleClient } from "@/shared/lib/supabase/server";
@@ -8,6 +17,9 @@ export type AnalyticsEventName =
   | "demo_entry"
   | "demo_opened"
   | "acquisition_attributed"
+  | "registration_started"
+  | "registration_completed"
+  | "company_created"
   | "trial_started"
   | "trial_cancelled"
   | "paid_customer"
@@ -51,9 +63,19 @@ const SENSITIVE_METADATA_KEYS = [
   "address",
 ] as const;
 
-const isAnalyticsEnabled = () => {
+const isAnalyticsEnabled = async () => {
   try {
-    return loadServerEnv().analyticsEventsEnabled;
+    if (!loadServerEnv().analyticsEventsEnabled) {
+      return false;
+    }
+
+    if (typeof document !== "undefined") {
+      return hasAnalyticsConsent();
+    }
+
+    const cookieStore = await cookies();
+    const cookieHeader = cookieStore.get(ANALYTICS_CONSENT_COOKIE_NAME)?.value ?? null;
+    return hasAnalyticsConsent(cookieHeader ?? undefined);
   } catch {
     return false;
   }
@@ -83,10 +105,36 @@ const persistAnalyticsEvent = async (input: TrackAnalyticsEventInput) => {
   });
 };
 
-export const trackAnalyticsEvent = (input: TrackAnalyticsEventInput) => {
-  if (!isAnalyticsEnabled()) {
+const resolveVisitorIdForServerEvent = async (input: TrackAnalyticsEventInput) => {
+  try {
+    const cookieStore = await cookies();
+    const cookieHeader = cookieStore.get(ANALYTICS_VISITOR_ID_COOKIE_NAME)?.value ?? null;
+    const visitorId = getAnalyticsVisitorIdFromCookie(cookieHeader ?? undefined) ?? "anonymous";
+
+    return visitorId;
+  } catch {
+    return "anonymous";
+  }
+};
+
+export const trackAnalyticsEvent = async (input: TrackAnalyticsEventInput) => {
+  if (!(await isAnalyticsEnabled())) {
     return;
   }
+
+  const visitorId = await resolveVisitorIdForServerEvent(input);
+
+  void captureServerPosthogEvent({
+    eventName: input.eventName,
+    market: input.market ?? "unknown",
+    companyId: input.companyId,
+    userId: null,
+    visitorId,
+    isAuthenticated: input.isAuthenticated,
+    metadata: input.metadata,
+  }).catch(() => {
+    // Telemetry failures must not interrupt product flows.
+  });
 
   // Fire-and-forget so product flows never fail because telemetry write fails.
   void persistAnalyticsEvent(input).catch(() => {

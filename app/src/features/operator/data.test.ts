@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 import OwnerControlCenterPage from "@/app/operator/owner/page";
 import {
+  calculateCompanyEstimatedMonthlyMrr,
   deriveBackupStatus,
   fetchAllAnalyticsEventsForQuery,
   normalizeBackupTimestamp,
@@ -179,6 +182,116 @@ describe("fetchAllAnalyticsEventsForQuery", () => {
     };
 
     await expect(fetchAllAnalyticsEventsForQuery<{ id: number }>(query)).rejects.toMatchObject({ message: "backend failure" });
+  });
+});
+
+describe("calculateCompanyEstimatedMonthlyMrr", () => {
+  it("counts only active paid subscriptions and keeps EUR/USD separate", () => {
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "de",
+        subscriptionStatus: "active",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: true,
+      }),
+    ).toBe(299);
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "us",
+        subscriptionStatus: "active",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: true,
+      }),
+    ).toBe(399);
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "de",
+        subscriptionStatus: "trialing",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: false,
+      }),
+    ).toBe(0);
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "de",
+        subscriptionStatus: "active",
+        subscriptionPlan: "free",
+        hasPaidActiveSubscription: true,
+      }),
+    ).toBe(0);
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: "2026-01-01T00:00:00.000Z",
+        market: "de",
+        subscriptionStatus: "active",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: true,
+      }),
+    ).toBe(0);
+  });
+
+  it("excludes manually free-access companies with an active status but no paid Stripe subscription", () => {
+    const companyWithActiveStatusButNoPaidStripe = {
+      deletedAt: null,
+      market: "de" as const,
+      subscriptionStatus: "active",
+      subscriptionPlan: "pro",
+      hasPaidActiveSubscription: false,
+    };
+
+    expect(calculateCompanyEstimatedMonthlyMrr(companyWithActiveStatusButNoPaidStripe)).toBe(0);
+  });
+
+  it("derives paid subscription state from actual Stripe ids instead of status alone", () => {
+    const companyWithPaidStripe = {
+      company_id: "company-1",
+      status: "active",
+      stripe_subscription_id: "sub_123",
+      stripe_price_id: "price_123",
+      trial_ends_at: null,
+      cancel_at_period_end: false,
+    };
+
+    const companyWithoutPaidStripe = {
+      company_id: "company-2",
+      status: "active",
+      stripe_subscription_id: null,
+      stripe_price_id: null,
+      trial_ends_at: null,
+      cancel_at_period_end: false,
+    };
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "de",
+        subscriptionStatus: "active",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: companyWithPaidStripe.status === "active"
+          && Boolean(companyWithPaidStripe.stripe_subscription_id)
+          && Boolean(companyWithPaidStripe.stripe_price_id),
+      }),
+    ).toBe(299);
+
+    expect(
+      calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: null,
+        market: "de",
+        subscriptionStatus: "active",
+        subscriptionPlan: "pro",
+        hasPaidActiveSubscription: companyWithoutPaidStripe.status === "active"
+          && Boolean(companyWithoutPaidStripe.stripe_subscription_id)
+          && Boolean(companyWithoutPaidStripe.stripe_price_id),
+      }),
+    ).toBe(0);
   });
 });
 

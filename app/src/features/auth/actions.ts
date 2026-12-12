@@ -227,6 +227,26 @@ export const registerAction = async (formData: FormData) => {
     // Fallback to German defaults outside request scope.
   }
 
+  trackAnalyticsEvent({
+    eventName: "registration_started",
+    market: requestMarket,
+    isAuthenticated: false,
+    metadata: {
+      source: source || "direct",
+      hasConsent: consent,
+      emailDomain: email.includes("@") ? email.split("@")[1] ?? null : null,
+    },
+  });
+
+  try {
+    const request = await getRequestMarket();
+    requestMarket = request.market;
+    siteUrl = request.config.siteUrl;
+    host = request.host;
+  } catch {
+    // Fallback to German defaults outside request scope.
+  }
+
   const authCopy = getMarketCopy(requestMarket).shared.auth;
 
   if (!email || !password) {
@@ -307,6 +327,17 @@ export const registerAction = async (formData: FormData) => {
       await supabase.auth.signOut();
       redirectRegistrationError(authCopy.errors.profilePreparationFailed, source);
     }
+
+    trackAnalyticsEvent({
+      eventName: "registration_completed",
+      market: requestMarket,
+      isAuthenticated: true,
+      metadata: {
+        source: source || "direct",
+        hasConsent: consent,
+        emailDomain: email.includes("@") ? email.split("@")[1] ?? null : null,
+      },
+    });
 
     redirect(source ? `/onboarding?source=${encodeURIComponent(source)}` : "/onboarding");
   }

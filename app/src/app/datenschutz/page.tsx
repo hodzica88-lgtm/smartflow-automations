@@ -47,6 +47,7 @@ export default async function DatenschutzPage() {
           <li>{isUs ? "Supabase for authentication, session handling, database storage, and server-side processing of Varnito data." : "Supabase für Authentifizierung, Sitzungsverwaltung, Datenspeicherung und serverseitige Verarbeitung von Varnito-Daten."}</li>
           <li>{isUs ? "Stripe for billing, checkout, and subscription management." : "Stripe für Billing, Checkout und Abonnementverwaltung."}</li>
           <li>{isUs ? "Brevo for transactional email delivery." : "Brevo für den Versand transaktionaler E-Mails."}</li>
+          <li>{isUs ? "PostHog for product analytics and conversion analysis when analytics consent is granted." : "PostHog für Produkt-Analytics und Konversionsanalyse, sofern eine Analytics-Einwilligung vorliegt."}</li>
           <li>{isUs ? "Self-hosted VPS environment with Docker containers for the website and deployment infrastructure." : "Selbst gehostete VPS-Umgebung mit Docker-Containern für die Website und die Bereitstellungsinfrastruktur."}</li>
           <li>{isUs ? "Expo / Apple Push Notification Service (APNs) for mobile push notifications in the iOS app." : "Expo / Apple Push Notification Service (APNs) für Mobile-Push-Benachrichtigungen in der iOS-App."}</li>
         </ul>
@@ -56,8 +57,8 @@ export default async function DatenschutzPage() {
         <h2 style={{ margin: 0, fontSize: 20 }}>{isUs ? "Website and application data processing" : "Webseiten- und App-Datenverarbeitung"}</h2>
         <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.7 }}>
           {isUs
-            ? "The project currently uses Supabase as the primary data platform. User accounts, company assignment, subscription status, lead data, team data, notification metadata, and app session data are processed in Supabase according to the active authorization and company context. The data serves the purpose of authentication, user authorization, company access, billing checks, lead handling, and operational communication."
-            : "Das Projekt nutzt aktuell Supabase als primäre Datenplattform. Benutzerkonten, Firmenzuordnung, Abonnementstatus, Lead-Daten, Team-Daten, Benachrichtigungs-Metadaten und App-Sitzungsdaten werden in Supabase je nach aktivem Autorisations- und Firmenkontext verarbeitet. Diese Daten dienen der Authentifizierung, Benutzerautorisierung, Firmenfreigabe, Billing-Prüfung, Lead-Verarbeitung und operativen Kommunikation."}
+            ? "The project currently uses Supabase as the primary data platform. User accounts, company assignment, subscription status, lead data, team data, notification metadata, and app session data are processed in Supabase according to the active authorization and company context. The data serves the purpose of authentication, user authorization, company access, billing checks, lead handling, and operational communication. The system also stores a normalized company-domain registry for the purpose of preventing duplicate free-trial reservations for the same company domain across markets, while keeping paid subscription flows separate from that check."
+            : "Das Projekt nutzt aktuell Supabase als primäre Datenplattform. Benutzerkonten, Firmenzuordnung, Abonnementstatus, Lead-Daten, Team-Daten, Benachrichtigungs-Metadaten und App-Sitzungsdaten werden in Supabase je nach aktivem Autorisations- und Firmenkontext verarbeitet. Diese Daten dienen der Authentifizierung, Benutzerautorisierung, Firmenfreigabe, Billing-Prüfung, Lead-Verarbeitung und operativen Kommunikation. Zusätzlich wird eine normalisierte Firmen-Domain-Registry gespeichert, um doppelte kostenlose Testphasen für dieselbe Unternehmensdomain über Marktgrenzen hinweg zu verhindern, ohne den kostenpflichtigen Abo-Abschluss zu beeinträchtigen."}
         </p>
       </section>
 
@@ -101,8 +102,8 @@ export default async function DatenschutzPage() {
         <h2 style={{ margin: 0, fontSize: 20 }}>{isUs ? "Cookies and tracking" : "Cookies und Tracking"}</h2>
         <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.7 }}>
           {isUs
-            ? "The current codebase does not show a third-party advertising tracking layer or cross-app marketing trackers. Operational data is kept minimal and is used only for account access, product usage, and service reliability."
-            : "Im aktuellen Codebestand sind keine Drittanbieter-Tracking- oder Werbe-Tracker erkennbar. Betriebsdaten werden bewusst minimal gehalten und ausschließlich für Kontozugriff, Produktnutzung und Service-Stabilität verwendet."}
+            ? "The current codebase does not show a third-party advertising tracking layer or cross-app marketing trackers. Operational data is kept minimal and is used only for account access, product usage, and service reliability. Where analytics consent is granted, PostHog may be used to measure product usage, activation, and conversion events. No analytics events are sent when consent is rejected or withdrawn."
+            : "Im aktuellen Codebestand sind keine Drittanbieter-Tracking- oder Werbe-Tracker erkennbar. Betriebsdaten werden bewusst minimal gehalten und ausschließlich für Kontozugriff, Produktnutzung und Service-Stabilität verwendet. Wenn eine Analytics-Einwilligung vorliegt, kann PostHog zur Messung von Produktnutzung, Aktivierung und Conversion-Ereignissen eingesetzt werden. Bei Ablehnung oder Widerruf der Einwilligung werden keine weiteren Analytics-Ereignisse übertragen."}
         </p>
       </section>
 

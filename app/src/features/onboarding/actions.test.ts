@@ -5,6 +5,8 @@ const state = vi.hoisted(() => ({
   inserts: [] as Array<{ table: string; payload: Record<string, unknown> }>,
 }));
 
+vi.mock("server-only", () => ({}));
+
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
@@ -49,8 +51,12 @@ vi.mock("@/shared/lib/supabase/server", () => {
     update: () => ({ eq: async () => ({ error: null }) }),
     select: () => ({
       eq: () => ({
-        eq: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+        eq: () => ({
+          limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+        }),
+        limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
       }),
+      limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
     }),
     delete: () => ({ eq: async () => ({ error: null }) }),
   });
@@ -75,6 +81,7 @@ const createFormData = () => {
   formData.set("contactPerson", "Max Muster");
   formData.set("email", "owner@example.com");
   formData.set("phone", "+491234567");
+  formData.set("website", "https://www.example.com");
   formData.set("timezone", "Europe/Berlin");
   formData.set("industry", INDUSTRY_OPTIONS[0]);
   formData.set("averageOrderValue", "100");
@@ -87,13 +94,15 @@ describe("onboarding checkout-first trial", () => {
     state.inserts = [];
   });
 
-  it("creates the company without any trial and sends the owner to the billing checkout page", async () => {
-    await expect(completeOnboardingAction(createFormData())).rejects.toThrow(
-      "REDIRECT:/dashboard/billing?billing=no_subscription",
-    );
+  it("creates the company and starts the local free trial before sending the owner to the dashboard", async () => {
+    await expect(completeOnboardingAction(createFormData())).rejects.toThrow("REDIRECT:/dashboard");
 
     const subscription = state.inserts.find((entry) => entry.table === "subscriptions");
-    expect(subscription?.payload).toEqual({ company_id: "company_new", status: "inactive" });
+    expect(subscription?.payload).toMatchObject({
+      company_id: "company_new",
+      status: "trialing",
+      trial_used_at: expect.any(String),
+    });
   });
 
   it("does not create a second company or subscription for an already registered owner", async () => {

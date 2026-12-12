@@ -8,14 +8,116 @@ export const APP_NOTIFICATION_TYPES = [
   "new_inquiry",
   "team_invited",
   "invite_accepted",
+  "trial_ends_29_days",
+  "trial_ends_27_days",
+  "trial_ends_23_days",
+  "trial_ends_15_days",
   "trial_ends_7_days",
   "trial_ends_tomorrow",
+  "trial_ended",
   "payment_failed",
   "subscription_canceled",
   "subscription_reactivated",
 ] as const;
 
+const TRIAL_REMINDER_TYPE_BY_REMAINING_DAYS = [
+  { remainingDays: 15, type: "trial_ends_15_days" as const },
+  { remainingDays: 7, type: "trial_ends_23_days" as const },
+  { remainingDays: 3, type: "trial_ends_27_days" as const },
+  { remainingDays: 1, type: "trial_ends_29_days" as const },
+] as const;
+
+const TRIAL_REMINDER_COPY = {
+  de: {
+    "trial_ends_15_days": { title: "Testphase läuft noch 15 Tage", message: "Ihre kostenlose Testphase läuft noch 15 Tage. Ohne freiwilligen Abo-Abschluss entstehen keine Kosten. Danach werden operative Funktionen gesperrt." },
+    "trial_ends_23_days": { title: "Testphase läuft noch 7 Tage", message: "Ihre kostenlose Testphase läuft noch 7 Tage. Ohne freiwilligen Abo-Abschluss entstehen keine Kosten. Danach werden operative Funktionen gesperrt." },
+    "trial_ends_27_days": { title: "Testphase läuft noch 3 Tage", message: "Ihre kostenlose Testphase läuft noch 3 Tage. Ohne freiwilligen Abo-Abschluss entstehen keine Kosten. Danach werden operative Funktionen gesperrt." },
+    "trial_ends_29_days": { title: "Testphase endet morgen", message: "Ihre kostenlose Testphase endet morgen. Ohne freiwilligen Abo-Abschluss entstehen keine Kosten. Danach werden operative Funktionen gesperrt." },
+  },
+  us: {
+    "trial_ends_15_days": { title: "Your trial has 15 days left", message: "Your free trial has 15 days left. No charges are incurred without a voluntary paid upgrade. Your operational features will be locked after expiry." },
+    "trial_ends_23_days": { title: "Your trial has 7 days left", message: "Your free trial has 7 days left. No charges are incurred without a voluntary paid upgrade. Your operational features will be locked after expiry." },
+    "trial_ends_27_days": { title: "Your trial has 3 days left", message: "Your free trial has 3 days left. No charges are incurred without a voluntary paid upgrade. Your operational features will be locked after expiry." },
+    "trial_ends_29_days": { title: "Your trial ends tomorrow", message: "Your free trial ends tomorrow. No charges are incurred without a voluntary paid upgrade. Your operational features will be locked after expiry." },
+  },
+} as const;
+
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+
 export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
+
+export const getTrialReminderTypeForRemainingDays = (remainingDays: number | null | undefined) => {
+  if (remainingDays === null || remainingDays === undefined || !Number.isFinite(remainingDays)) {
+    return null;
+  }
+
+  const normalized = Math.round(remainingDays);
+  return TRIAL_REMINDER_TYPE_BY_REMAINING_DAYS.find((entry) => entry.remainingDays === normalized)?.type ?? null;
+};
+
+export const getDueTrialReminderType = (trialEndsAt: string | null | undefined, now = new Date()) => {
+  if (!trialEndsAt) {
+    return null;
+  }
+
+  const endsAtMs = Date.parse(trialEndsAt);
+  if (!Number.isFinite(endsAtMs)) {
+    return null;
+  }
+
+  const remainingMs = endsAtMs - now.getTime();
+  if (remainingMs <= 0) {
+    return null;
+  }
+
+  const remainingDays = Math.ceil(remainingMs / MILLISECONDS_PER_DAY);
+  return getTrialReminderTypeForRemainingDays(remainingDays);
+};
+
+export const ensureDueTrialReminderNotification = async ({
+  companyId,
+  status,
+  trialEndsAt,
+  market,
+  now = new Date(),
+}: {
+  companyId: string;
+  status?: string | null;
+  trialEndsAt: string | null | undefined;
+  market?: "de" | "us" | "unknown" | null;
+  now?: Date;
+}) => {
+  if (status && status !== "trialing") {
+    return null;
+  }
+
+  const reminderType = getDueTrialReminderType(trialEndsAt, now);
+  if (!reminderType) {
+    return null;
+  }
+
+  const resolvedMarket = market === "us" ? "us" : "de";
+  const copy = TRIAL_REMINDER_COPY[resolvedMarket][reminderType];
+  if (!copy) {
+    return null;
+  }
+
+  await createAppNotification({
+    companyId,
+    type: reminderType,
+    title: copy.title,
+    message: copy.message,
+    dedupeKey: `trial-reminder:${companyId}:${reminderType}`,
+    metadata: {
+      source: "local_trial_reminder",
+      trialEndsAt: trialEndsAt ?? null,
+      reminderType,
+      triggeredAt: now.toISOString(),
+    },
+  });
+
+  return reminderType;
+};
 
 export type AppNotification = {
   id: string;

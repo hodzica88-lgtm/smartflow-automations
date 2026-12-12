@@ -372,6 +372,8 @@ type RawCompanyOverview = {
 type RawSubscriptionSummary = {
   company_id: string;
   status: string | null;
+  stripe_subscription_id: string | null;
+  stripe_price_id: string | null;
   trial_ends_at: string | null;
   cancel_at_period_end: boolean | null;
 };
@@ -485,9 +487,48 @@ const mapCompanyOverview = (company: RawCompanyOverview): OperatorCompany => ({
 });
 
 const ESTIMATED_MONTHLY_MRR_BY_MARKET = {
-  de: 99,
-  us: 119,
+  de: 299,
+  us: 399,
 } as const;
+
+export const calculateCompanyEstimatedMonthlyMrr = ({
+  deletedAt,
+  market,
+  subscriptionStatus,
+  subscriptionPlan,
+  hasPaidActiveSubscription,
+}: {
+  deletedAt: string | null;
+  market: "de" | "us" | "unknown";
+  subscriptionStatus: string | null;
+  subscriptionPlan: string | null;
+  hasPaidActiveSubscription: boolean;
+}) => {
+  if (deletedAt !== null || market === "unknown") {
+    return 0;
+  }
+
+  if (!hasPaidActiveSubscription || subscriptionStatus !== "active") {
+    return 0;
+  }
+
+  if (!subscriptionPlan || subscriptionPlan.toLowerCase() === "free") {
+    return 0;
+  }
+
+  return ESTIMATED_MONTHLY_MRR_BY_MARKET[market];
+};
+
+const hasPaidStripeActiveSubscription = (subscription: RawSubscriptionSummary | undefined) => {
+  if (!subscription) {
+    return false;
+  }
+
+  const hasStripeSubscriptionId = Boolean(subscription.stripe_subscription_id?.trim());
+  const hasStripePriceId = Boolean(subscription.stripe_price_id?.trim());
+
+  return subscription.status === "active" && hasStripeSubscriptionId && hasStripePriceId;
+};
 
 const getMarketForCompany = (
   companyId: string,
@@ -623,7 +664,7 @@ export const getOperatorDashboardData = async (): Promise<OperatorDashboardData>
     ),
     supabase
       .from("subscriptions")
-      .select("company_id, status, trial_ends_at, cancel_at_period_end")
+      .select("company_id, status, stripe_subscription_id, stripe_price_id, trial_ends_at, cancel_at_period_end")
       .neq("company_id", INTERNAL_OWNER_COMPANY_ID),
     supabase
       .from("analytics_events")
@@ -667,12 +708,15 @@ export const getOperatorDashboardData = async (): Promise<OperatorDashboardData>
       const overview = mapCompanyOverview(entry);
       const market = getMarketForCompany(overview.id, latestCompanyMarkets);
       const subscription = subscriptionsByCompanyId.get(overview.id);
+      const hasPaidActiveSubscription = hasPaidStripeActiveSubscription(subscription);
 
-      const estimatedMrr =
-        (overview.subscriptionStatus === "active" || overview.subscriptionStatus === "trialing") &&
-        market !== "unknown"
-          ? ESTIMATED_MONTHLY_MRR_BY_MARKET[market]
-          : 0;
+      const estimatedMrr = calculateCompanyEstimatedMonthlyMrr({
+        deletedAt: overview.deletedAt,
+        market,
+        subscriptionStatus: overview.subscriptionStatus,
+        subscriptionPlan: overview.subscriptionPlan,
+        hasPaidActiveSubscription,
+      });
 
       return {
         ...overview,

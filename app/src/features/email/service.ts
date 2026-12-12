@@ -25,6 +25,10 @@ export type TransactionalEmailType =
   | "partner_application_internal_notice"
   | "customer_confirmation"
   | "trial_started"
+  | "trial_ends_15_days"
+  | "trial_ends_23_days"
+  | "trial_ends_27_days"
+  | "trial_ends_29_days"
   | "trial_ends_7_days"
   | "trial_ends_tomorrow"
   | "trial_ended"
@@ -82,6 +86,22 @@ const EMAIL_TEMPLATES_DE: Record<TransactionalEmailType, EmailTemplate> = {
     subject: "Ihre Testphase mit Varnito hat begonnen",
     body: ["Hallo {{name}},", "", "Ihre 30-taegige Testphase mit Varnito wurde gestartet.", "Die Verwaltung finden Sie hier: {{dashboard_url}}", "", "Viele Gruesse", "{{signature}}"].join("\n"),
   },
+  trial_ends_15_days: {
+    subject: "Ihre Testphase endet in 15 Tagen",
+    body: ["Hallo {{name}},", "", "Ihre kostenlose Testphase fuer {{company_name}} endet in 15 Tagen.", "Ohne freiwilligen Abo-Abschluss entstehen keine Kosten. Danach werden operative Funktionen gesperrt.", "Pruefen Sie Ihren Zugang hier: {{billing_url}}", "", "Viele Gruesse", "{{signature}}"].join("\n"),
+  },
+  trial_ends_23_days: {
+    subject: "Ihre Testphase endet in 7 Tagen",
+    body: ["Hallo {{name}},", "", "Ihre kostenlose Testphase fuer {{company_name}} endet in 7 Tagen.", "Ohne freiwilligen Abo-Abschluss entstehen keine Kosten. Danach werden operative Funktionen gesperrt.", "Pruefen Sie Ihren Zugang hier: {{billing_url}}", "", "Viele Gruesse", "{{signature}}"].join("\n"),
+  },
+  trial_ends_27_days: {
+    subject: "Ihre Testphase endet in 3 Tagen",
+    body: ["Hallo {{name}},", "", "Ihre kostenlose Testphase fuer {{company_name}} endet in 3 Tagen.", "Ohne freiwilligen Abo-Abschluss entstehen keine Kosten. Danach werden operative Funktionen gesperrt.", "Pruefen Sie Ihren Zugang hier: {{billing_url}}", "", "Viele Gruesse", "{{signature}}"].join("\n"),
+  },
+  trial_ends_29_days: {
+    subject: "Ihre Testphase endet morgen",
+    body: ["Hallo {{name}},", "", "Ihre kostenlose Testphase fuer {{company_name}} endet morgen.", "Ohne freiwilligen Abo-Abschluss entstehen keine Kosten. Danach werden operative Funktionen gesperrt.", "Pruefen Sie Ihren Zugang hier: {{billing_url}}", "", "Viele Gruesse", "{{signature}}"].join("\n"),
+  },
   trial_ends_7_days: {
     subject: "Ihre Testphase endet in 7 Tagen",
     body: ["Hallo {{name}},", "", "Ihre Testphase fuer {{company_name}} endet in 7 Tagen.", "Pruefen Sie Billing und Zugang hier: {{billing_url}}", "", "Viele Gruesse", "{{signature}}"].join("\n"),
@@ -132,6 +152,10 @@ const EMAIL_TEMPLATES_US: Record<TransactionalEmailType, EmailTemplate> = {
   partner_application_internal_notice: { subject: "New partner application from {{company_name}}", body: ["A new partner application was received.", "", "Name: {{partner_name}}", "Company: {{company_name}}", "Email: {{partner_email}}", "Country: {{partner_country}}", "Description: {{partner_message}}", "", "Dashboard: {{dashboard_url}}", "", "{{signature}}"].join("\n") },
   customer_confirmation: { subject: "Your inquiry at {{company_name}} was received", body: ["Hi {{lead_name}},", "", "thanks for contacting {{company_name}}. We will follow up shortly.", "", "Best regards", "{{signature}}"].join("\n") },
   trial_started: { subject: "Your Varnito trial has started", body: ["Hi {{name}},", "", "Your 30-day Varnito trial has started.", "Manage your account here: {{dashboard_url}}", "", "Best regards", "{{signature}}"].join("\n") },
+  trial_ends_15_days: { subject: "Your trial ends in 15 days", body: ["Hi {{name}},", "", "Your free trial for {{company_name}} ends in 15 days.", "No charges are incurred without a voluntary paid upgrade. Your operational features will be locked after expiry.", "Review your access here: {{billing_url}}", "", "Best regards", "{{signature}}"].join("\n") },
+  trial_ends_23_days: { subject: "Your trial ends in 7 days", body: ["Hi {{name}},", "", "Your free trial for {{company_name}} ends in 7 days.", "No charges are incurred without a voluntary paid upgrade. Your operational features will be locked after expiry.", "Review your access here: {{billing_url}}", "", "Best regards", "{{signature}}"].join("\n") },
+  trial_ends_27_days: { subject: "Your trial ends in 3 days", body: ["Hi {{name}},", "", "Your free trial for {{company_name}} ends in 3 days.", "No charges are incurred without a voluntary paid upgrade. Your operational features will be locked after expiry.", "Review your access here: {{billing_url}}", "", "Best regards", "{{signature}}"].join("\n") },
+  trial_ends_29_days: { subject: "Your trial ends tomorrow", body: ["Hi {{name}},", "", "Your free trial for {{company_name}} ends tomorrow.", "No charges are incurred without a voluntary paid upgrade. Your operational features will be locked after expiry.", "Review your access here: {{billing_url}}", "", "Best regards", "{{signature}}"].join("\n") },
   trial_ends_7_days: { subject: "Your trial ends in 7 days", body: ["Hi {{name}},", "", "Your trial for {{company_name}} ends in 7 days.", "Review billing and access here: {{billing_url}}", "", "Best regards", "{{signature}}"].join("\n") },
   trial_ends_tomorrow: { subject: "Your trial ends tomorrow", body: ["Hi {{name}},", "", "Your trial for {{company_name}} ends tomorrow.", "Review your access here: {{billing_url}}", "", "Best regards", "{{signature}}"].join("\n") },
   trial_ended: { subject: "Your trial has ended", body: ["Hi {{name}},", "", "The trial for {{company_name}} has ended.", "To continue using Varnito, open billing: {{billing_url}}", "", "Best regards", "{{signature}}"].join("\n") },
@@ -211,6 +235,10 @@ export const composeTransactionalEmail = (
   const subject = replaceTemplateVariables(template.subject, nextValues);
   const body = replaceTemplateVariables(template.body, nextValues);
   const color = branding?.primaryColor?.trim() || FALLBACK_COLOR;
+  const footerLogoUrl = market === "us" ? "https://varnito.com/varnito-gold-emblem.png" : "https://varnito.de/varnito-gold-emblem.png";
+  const productByLine = market === "us"
+    ? "Varnito — a product by Hodzic Digital Services"
+    : "Varnito – ein Produkt von Hodzic Digital Services";
 
   return {
     subject,
@@ -218,9 +246,12 @@ export const composeTransactionalEmail = (
     htmlContent: `
       <div style="font-family:Arial,sans-serif;color:#1f2937;line-height:1.6;max-width:680px;margin:0 auto;">
         <div style="border-top:3px solid ${escapeHtml(color)};padding-top:16px;">
-          ${branding?.logoUrl ? `<img src="${escapeHtml(branding.logoUrl)}" alt="Logo" style="max-height:48px;max-width:180px;display:block;margin-bottom:16px;"/>` : ""}
           ${bodyToHtml(body)}
           <p style="margin:18px 0 0;color:#4b5563;">${escapeHtml(signature)}</p>
+          <div style="margin-top:16px;display:block;">
+            <img src="${escapeHtml(footerLogoUrl)}" alt="Varnito logo" style="max-height:42px;width:auto;display:block;"/>
+            <p style="margin:8px 0 0;color:#6b7280;font-size:12px;">${escapeHtml(productByLine)}</p>
+          </div>
         </div>
       </div>
     `.trim(),

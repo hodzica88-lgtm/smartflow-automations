@@ -3,7 +3,7 @@ const PUSH_DEFAULT_TITLE = "Neue Varnito-Anfrage";
 const PUSH_DEFAULT_BODY = "Eine neue Anfrage wartet auf Bearbeitung.";
 const PUSH_FALLBACK_URL = "/dashboard";
 const OFFLINE_URL = "/offline.html";
-const APP_SHELL_ASSETS = [OFFLINE_URL, "/manifest.webmanifest", "/favicon.svg", "/icons/varnito-icon-192.png", "/icons/varnito-icon-512.png", "/apple-touch-icon.png"];
+const APP_SHELL_ASSETS = [OFFLINE_URL, "/manifest.webmanifest", "/favicon.ico", "/icons/varnito-icon-192.png", "/icons/varnito-icon-512.png", "/apple-touch-icon.png"];
 
 const isAllowedLeadDetailsPath = (value) => /^\/dashboard\/leads\/[^/]+$/.test(value);
 

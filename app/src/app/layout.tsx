@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from "next";
 import { SITE_NAME } from "@/shared/config/site";
 import { getMarketCopy } from "@/shared/i18n/copy";
 import { getRequestMarket } from "@/shared/i18n/request";
+import { AnalyticsConsentBanner } from "@/shared/ui/AnalyticsConsentBanner";
+import { PostHogProvider } from "@/shared/ui/PostHogProvider";
 import PublicSiteHelp from "@/shared/ui/PublicSiteHelp";
 
 import "./globals.css";
@@ -22,12 +24,12 @@ export const generateMetadata = async (): Promise<Metadata> => {
     manifest: "/manifest.webmanifest",
     icons: {
       icon: [
-        { url: "/favicon.svg", type: "image/svg+xml" },
+        { url: "/favicon.ico", type: "image/x-icon" },
         { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
         { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
       ],
       apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-      shortcut: ["/favicon.svg"],
+      shortcut: ["/favicon.ico"],
     },
     openGraph: {
       type: "website",
@@ -60,7 +62,10 @@ export default async function RootLayout({
   return (
     <html lang={config.language}>
       <body>
-        {children}
+        <PostHogProvider>
+          {children}
+          <AnalyticsConsentBanner />
+        </PostHogProvider>
         <PublicSiteHelp market={market} />
       </body>
     </html>

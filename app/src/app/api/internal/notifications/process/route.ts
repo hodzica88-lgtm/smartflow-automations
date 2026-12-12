@@ -2,6 +2,7 @@ import { createSupabaseServiceRoleClient } from "@/shared/lib/supabase/server";
 import { loadServerEnv } from "@/shared/config/env";
 import { getCompanyBranding } from "@/features/branding/service";
 import { composeTransactionalEmail } from "@/features/email/service";
+import { ensureDueTrialReminderNotification } from "@/features/notifications/service";
 import { sendLeadPushNotificationsForCompany, sendMobilePushNotificationsForCompany } from "@/features/push/server";
 import { resolveMarketFromHost } from "@/shared/i18n/market";
 
@@ -22,7 +23,7 @@ const TEMPORARY_HTTP_STATUSES = new Set([408, 425, 429]);
 type NotificationQueueItem = {
   id: string;
   company_id: string;
-  lead_id: string;
+  lead_id: string | null;
   notification_type: string;
   status: string;
   scheduled_for: string;
@@ -277,6 +278,62 @@ export async function POST(request: Request) {
 
   const items = (queueItems ?? []) as NotificationQueueItem[];
 
+  const reminderCompanies = new Map<string, { market?: "de" | "us" | "unknown" | null; status?: string | null; trialEndsAt?: string | null }>();
+
+  for (const item of items) {
+    if (item.notification_type !== "owner_new_lead") {
+      continue;
+    }
+
+    const existing = reminderCompanies.get(item.company_id);
+    if (existing) {
+      continue;
+    }
+
+    const { data: companyRow, error: companyRowError } = await supabase
+      .from("companies")
+      .select("market, trial_ends_at, status")
+      .eq("id", item.company_id)
+      .maybeSingle();
+
+    if (companyRowError) {
+      console.warn("Trial reminder company lookup failed", { companyId: item.company_id, error: companyRowError.message });
+      continue;
+    }
+
+    if (!companyRow) {
+      continue;
+    }
+
+    reminderCompanies.set(item.company_id, {
+      market: companyRow.market ?? "unknown",
+      status: companyRow.status ?? null,
+      trialEndsAt: companyRow.trial_ends_at ?? null,
+    });
+  }
+
+  for (const [companyId, reminderData] of reminderCompanies.entries()) {
+    if (!reminderData.trialEndsAt) {
+      continue;
+    }
+
+    try {
+      await ensureDueTrialReminderNotification({
+        companyId,
+        status: reminderData.status ?? null,
+        trialEndsAt: reminderData.trialEndsAt,
+        market: reminderData.market,
+      });
+    } catch (error) {
+      console.warn("Trial reminder dispatch failed", {
+        companyId,
+        market: reminderData.market,
+        trialEndsAt: reminderData.trialEndsAt,
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }
+
   const { count: futureCount, error: futureCountError } = await supabase
     .from("notification_queue")
     .select("id", { count: "exact", head: true })
@@ -346,24 +403,36 @@ export async function POST(request: Request) {
         );
       }
 
-      const { data: lead, error: leadError } = await supabase
-        .from("leads")
-        .select(
-          "id, first_name, last_name, email, phone, inquiry_type, notes, created_at",
-        )
-        .eq("id", item.lead_id)
-        .eq("company_id", item.company_id)
-        .single();
+      let leadData: LeadData | null = null;
 
-      if (leadError || !lead) {
-        throw new Error(
-          `Failed to fetch lead data: ${leadError?.message || "Lead not found"}`,
-        );
+      if (
+        item.notification_type === "customer_confirmation" ||
+        item.notification_type === "owner_new_lead"
+      ) {
+        if (!item.lead_id) {
+          throw new Error(`Missing lead_id for ${item.notification_type}.`);
+        }
+
+        const { data: lead, error: leadError } = await supabase
+          .from("leads")
+          .select(
+            "id, first_name, last_name, email, phone, inquiry_type, notes, created_at",
+          )
+          .eq("id", item.lead_id)
+          .eq("company_id", item.company_id)
+          .single();
+
+        if (leadError || !lead) {
+          throw new Error(
+            `Failed to fetch lead data: ${leadError?.message || "Lead not found"}`,
+          );
+        }
+
+        leadData = lead as LeadData;
       }
 
       const companyData = company as CompanyData;
       const ownerData = owner as UserData;
-      const leadData = lead as LeadData;
       const branding = await getCompanyBranding(companyData.id, companyData.name);
 
       const sender = {
@@ -374,11 +443,15 @@ export async function POST(request: Request) {
       const companyEmail = normalizeEmail(companyData.email);
       const companyNotificationEmail = normalizeEmail(companyData.notification_email);
       const ownerEmail = normalizeEmail(ownerData.email);
-      const leadEmail = normalizeEmail(leadData.email);
+      const leadEmail = normalizeEmail(leadData?.email);
 
       let brevoPayload: BrevoEmailPayload;
 
       if (item.notification_type === "customer_confirmation") {
+        if (!leadData) {
+          throw new Error("Missing lead data for customer_confirmation.");
+        }
+
         if (!leadEmail || !isValidEmail(leadEmail)) {
           throw new Error(
             "Missing or invalid recipient email for customer_confirmation (lead.email).",
@@ -423,12 +496,16 @@ export async function POST(request: Request) {
             ? {
                 replyTo: {
                   email: replyToCandidate,
-                  name: companyData.contact_person ?? companyData.name,
+                  name: companyData.contact_person ?? companyData.name ?? undefined,
                 },
               }
             : {}),
         };
       } else if (item.notification_type === "owner_new_lead") {
+        if (!leadData) {
+          throw new Error("Missing lead data for owner_new_lead.");
+        }
+
         const rendered = composeTransactionalEmail(
           "new_inquiry",
           {
@@ -477,6 +554,52 @@ export async function POST(request: Request) {
                 },
               }
             : {}),
+        };
+      } else if (
+        item.notification_type === "trial_ends_15_days" ||
+        item.notification_type === "trial_ends_23_days" ||
+        item.notification_type === "trial_ends_27_days" ||
+        item.notification_type === "trial_ends_29_days"
+      ) {
+        const reminderTemplateType = item.notification_type as
+          | "trial_ends_15_days"
+          | "trial_ends_23_days"
+          | "trial_ends_27_days"
+          | "trial_ends_29_days";
+
+        const recipientEmail =
+          (ownerEmail && isValidEmail(ownerEmail) && ownerEmail) ||
+          (companyNotificationEmail && isValidEmail(companyNotificationEmail) && companyNotificationEmail) ||
+          (companyEmail && isValidEmail(companyEmail) && companyEmail) ||
+          null;
+
+        if (!recipientEmail) {
+          throw new Error(
+            `Missing or invalid recipient email for ${item.notification_type}.`,
+          );
+        }
+
+        const rendered = composeTransactionalEmail(
+          reminderTemplateType,
+          {
+            name: ownerData.full_name ?? "Customer",
+            company_name: companyData.name,
+            billing_url: `${market === "us" ? "https://varnito.com" : "https://varnito.de"}/dashboard/billing`,
+          },
+          {
+            companyName: branding.companyName,
+            logoUrl: branding.logoUrl,
+            primaryColor: branding.primaryColor,
+            signature: branding.signature,
+          },
+          { market },
+        );
+
+        brevoPayload = {
+          sender,
+          to: [{ email: recipientEmail, name: ownerData.full_name ?? companyData.name ?? undefined }],
+          subject: rendered.subject,
+          htmlContent: rendered.htmlContent,
         };
       } else {
         throw new Error(`Unsupported notification type: ${item.notification_type}`);
@@ -534,21 +657,26 @@ export async function POST(request: Request) {
         });
 
         if (item.notification_type === "owner_new_lead") {
+          const leadIdForPush = item.lead_id;
+          if (!leadIdForPush) {
+            throw new Error("Missing lead_id for owner_new_lead push notifications.");
+          }
+
           try {
             await Promise.allSettled([
               sendLeadPushNotificationsForCompany({
                 companyId: item.company_id,
-                leadId: item.lead_id,
+                leadId: leadIdForPush,
               }),
               sendMobilePushNotificationsForCompany({
                 companyId: item.company_id,
-                leadId: item.lead_id,
+                leadId: leadIdForPush,
               }),
             ]);
           } catch (pushError) {
             console.warn("Push notification delivery could not be completed.", {
               companyId: item.company_id,
-              leadId: item.lead_id,
+              leadId: leadIdForPush,
               message: pushError instanceof Error ? pushError.message : "Unknown error",
             });
           }

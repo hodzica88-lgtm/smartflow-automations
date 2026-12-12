@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { ensureUserProfile } from "@/features/auth/profile";
+import { trackAnalyticsEvent } from "@/features/analytics/events";
 import { recordCompanyAuditLog } from "@/features/audit-log/service";
 import { BILLING_ROUTE } from "@/features/billing/service";
 import { parseAverageOrderValue } from "@/features/customer-value/service";
@@ -10,6 +11,11 @@ import { normalizeGrowthSource } from "@/features/analytics/growth";
 import { addMissingIndustryTemplateInquiryTypes } from "@/features/inquiry-types/service";
 import { getDefaultPostLoginPath, isOperatorUser } from "@/features/auth/redirects";
 import { getUserCompanyState } from "@/features/onboarding/company";
+import {
+  checkCompanyTrialDomainUsage,
+  getCompanyDomainKey,
+  reserveCompanyTrialDomain,
+} from "@/features/company-domain/service";
 import { getMarketCopy } from "@/shared/i18n/copy";
 import { getRequestMarket } from "@/shared/i18n/request";
 import { INDUSTRY_OPTIONS, isSupportedIndustry } from "@/shared/config/inquiryTypes";
@@ -81,16 +87,11 @@ const persistAcquisitionAttribution = async ({
 
 const isValidWebsite = (website: string) => {
   if (!website) {
-    return true;
-  }
-
-  try {
-    const url = new URL(website);
-
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
     return false;
   }
+
+  const normalized = getCompanyDomainKey(website);
+  return Boolean(normalized);
 };
 
 export const completeOnboardingAction = async (formData: FormData) => {
@@ -116,7 +117,7 @@ export const completeOnboardingAction = async (formData: FormData) => {
     getStringValue(formData, "averageOrderValue"),
   );
 
-  if (!companyName || !contactPerson || !email || !phone || !timezone || !industry) {
+  if (!companyName || !contactPerson || !email || !phone || !timezone || !industry || !website) {
     redirectWithError(onboardingCopy.errors.missingRequired);
   }
 
@@ -144,6 +145,24 @@ export const completeOnboardingAction = async (formData: FormData) => {
 
   if (!isValidWebsite(website)) {
     redirectWithError(onboardingCopy.errors.invalidWebsite);
+  }
+
+  const canonicalWebsite = getCompanyDomainKey(website);
+  if (!canonicalWebsite) {
+    redirectWithError(onboardingCopy.errors.invalidWebsite);
+  }
+
+  const domainUsage = await checkCompanyTrialDomainUsage({
+    supabase: createSupabaseServiceRoleClient(),
+    domain: canonicalWebsite ?? "",
+  });
+
+  if (domainUsage.used) {
+    redirectWithError(
+      market === "us"
+        ? "This website is already registered for a free trial. Please use a different company website."
+        : "Diese Website ist bereits für eine kostenlose Testphase registriert. Bitte verwenden Sie eine andere Firmenwebsite.",
+    );
   }
 
   const authClient = await createSupabaseServerClient();
@@ -181,6 +200,7 @@ export const completeOnboardingAction = async (formData: FormData) => {
   }
 
   let createdCompanyId: string | null = null;
+  let localTrialStarted = false;
 
   try {
     const supabase = createSupabaseServiceRoleClient();
@@ -195,7 +215,7 @@ export const completeOnboardingAction = async (formData: FormData) => {
         owner_user_id: user.id,
         phone,
         timezone,
-        website_url: website || null,
+        website_url: canonicalWebsite || null,
       })
       .select("id")
       .single();
@@ -215,15 +235,38 @@ export const completeOnboardingAction = async (formData: FormData) => {
       throw settingsError;
     }
 
-    const { error: subscriptionError } = await supabase
-      .from("subscriptions")
-      .insert({
-        company_id: companyId,
-        status: "inactive",
-      });
+    const domainReservation = await reserveCompanyTrialDomain({
+      supabase,
+      companyId,
+      market,
+      website: canonicalWebsite ?? "",
+    });
+
+    const startLocalTrial = domainReservation.ok && domainReservation.reason === "reserved";
+
+    const trialStartedAt = startLocalTrial ? new Date().toISOString() : null;
+    const trialEndsAt = startLocalTrial ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null;
+
+    const { error: subscriptionError } = await supabase.from("subscriptions").insert({
+      company_id: companyId,
+      status: startLocalTrial ? "trialing" : "inactive",
+      trial_started_at: trialStartedAt,
+      trial_ends_at: trialEndsAt,
+      trial_used_at: trialStartedAt,
+    });
 
     if (subscriptionError) {
+      if (startLocalTrial) {
+        await supabase.from("company_domain_registry").delete().eq("company_id", companyId);
+      }
       throw subscriptionError;
+    }
+
+    if (!startLocalTrial && domainReservation.reason === "domain_used") {
+      // Repeat free-trial domain use is blocked, but the company can still be created for a paid checkout.
+      localTrialStarted = false;
+    } else if (startLocalTrial) {
+      localTrialStarted = true;
     }
 
     await addMissingIndustryTemplateInquiryTypes({
@@ -244,21 +287,52 @@ export const completeOnboardingAction = async (formData: FormData) => {
       throw profileError;
     }
 
+    if (!domainReservation.ok && domainReservation.reason !== "domain_used") {
+      throw new Error("domain reservation failed");
+    }
+
     await persistAcquisitionAttribution({
       companyId,
       source,
       market,
     });
 
+    trackAnalyticsEvent({
+      eventName: "company_created",
+      market,
+      companyId,
+      isAuthenticated: true,
+      metadata: {
+        source: normalizeGrowthSource(source ?? null),
+        industry,
+        companyNameLength: companyName.length,
+      },
+    });
+
+    if (localTrialStarted) {
+      trackAnalyticsEvent({
+        eventName: "trial_started",
+        market,
+        companyId,
+        isAuthenticated: true,
+        metadata: {
+          source: normalizeGrowthSource(source ?? null),
+          source_type: "local_trial",
+          trial_days: 30,
+        },
+      });
+    }
+
     await recordCompanyAuditLog({
       companyId,
       actorUserId: user.id,
       actorLabel: user.email ?? user.id,
-      action: "company_created",
+      action: localTrialStarted ? "company_created_trial" : "company_created",
       details: {
         companyName,
         industry,
         acquisitionSource: normalizeGrowthSource(source ?? null),
+        trialStarted: localTrialStarted,
       },
     });
   } catch {
@@ -270,5 +344,5 @@ export const completeOnboardingAction = async (formData: FormData) => {
     redirectWithError(onboardingCopy.errors.onboardingFailed);
   }
 
-  redirect(`${BILLING_ROUTE}?billing=no_subscription`);
+  redirect(localTrialStarted ? "/dashboard" : `${BILLING_ROUTE}?billing=no_subscription`);
 };
