@@ -62,7 +62,7 @@ export const getOrCreateAnalyticsVisitorId = (cookieHeader?: string): string => 
   return generatedId;
 };
 
-export const hasAnalyticsConsent = (cookieHeader?: string): boolean => {
+export const getAnalyticsConsentChoice = (cookieHeader?: string): boolean | null => {
   if (typeof document !== "undefined") {
     const rawCookie = document.cookie
       .split("; ")
@@ -70,12 +70,32 @@ export const hasAnalyticsConsent = (cookieHeader?: string): boolean => {
 
     if (rawCookie) {
       const value = rawCookie.split("=")[1];
-      return value === "1" || value === "true";
+      if (value === "1" || value === "true") {
+        return true;
+      }
+
+      if (value === "0" || value === "false") {
+        return false;
+      }
+
+      return null;
     }
   }
 
   const value = parseCookieValue(cookieHeader, ANALYTICS_CONSENT_COOKIE_NAME);
-  return value === "1" || value === "true";
+  if (value === "1" || value === "true") {
+    return true;
+  }
+
+  if (value === "0" || value === "false") {
+    return false;
+  }
+
+  return null;
+};
+
+export const hasAnalyticsConsent = (cookieHeader?: string): boolean => {
+  return getAnalyticsConsentChoice(cookieHeader) === true;
 };
 
 export const setAnalyticsConsentCookie = (granted: boolean) => {
@@ -88,4 +108,12 @@ export const setAnalyticsConsentCookie = (granted: boolean) => {
   if (!granted) {
     document.cookie = `${ANALYTICS_VISITOR_ID_COOKIE_NAME}=; path=/; SameSite=Lax; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
   }
+};
+
+export const openAnalyticsConsentBanner = () => {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.dispatchEvent(new CustomEvent("varnito:analytics-consent-banner-open"));
 };

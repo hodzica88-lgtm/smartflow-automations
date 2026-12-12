@@ -1,5 +1,6 @@
 import { getMarketCopy } from "@/shared/i18n/copy";
 import { getRequestMarket } from "@/shared/i18n/request";
+import { AnalyticsConsentLink } from "@/shared/ui/AnalyticsConsentLink";
 import Link from "next/link";
 import VarnitoLogo from "@/shared/ui/VarnitoLogo";
 
@@ -35,6 +36,7 @@ export default async function LegalFooter() {
               {entry.label}
             </Link>
           ))}
+          <AnalyticsConsentLink market={market} />
         </nav>
       </div>
     </footer>

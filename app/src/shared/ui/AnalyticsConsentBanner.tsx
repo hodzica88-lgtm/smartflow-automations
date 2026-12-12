@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 
 import {
-  ANALYTICS_CONSENT_COOKIE_NAME,
-  hasAnalyticsConsent,
+  getAnalyticsConsentChoice,
   setAnalyticsConsentCookie,
 } from "@/features/analytics/posthog.shared";
 
@@ -56,33 +55,84 @@ const primaryButtonStyle = {
   color: "#090a0f",
 };
 
+const getBannerCopy = (consent: boolean | null, isUs: boolean) => {
+  if (isUs) {
+    if (consent === true) {
+      return {
+        title: "Analytics enabled.",
+        description: "You can revoke analytics consent at any time.",
+        revokeLabel: "Disable analytics",
+      };
+    }
+
+    return {
+      description: "We use analytics only with your consent so we can understand visitor journeys and product usage.",
+      declineLabel: "Decline",
+      acceptLabel: "Accept",
+    };
+  }
+
+  if (consent === true) {
+    return {
+      title: "Analytics aktiviert.",
+      description: "Sie können die Auswertung jederzeit widerrufen.",
+      revokeLabel: "Analytics deaktivieren",
+    };
+  }
+
+  return {
+    description: "Wir verwenden Analytics nur mit Ihrer Einwilligung. Dadurch können wir Besucherwege und Produktnutzung verstehen.",
+    declineLabel: "Ablehnen",
+    acceptLabel: "Akzeptieren",
+  };
+};
+
 export function AnalyticsConsentBanner() {
   const [consent, setConsent] = useState<boolean | null>(null);
+  const [isBannerVisible, setIsBannerVisible] = useState(true);
+  const [isUs, setIsUs] = useState(false);
 
   useEffect(() => {
-    setConsent(hasAnalyticsConsent());
+    const updateConsent = () => {
+      const nextConsent = getAnalyticsConsentChoice();
+      setConsent(nextConsent);
+      setIsBannerVisible(nextConsent === null);
+      setIsUs(window.location.hostname.endsWith("varnito.com") || window.location.hostname === "us.localhost");
+    };
+
+    updateConsent();
+
+    const handleBannerOpen = () => setIsBannerVisible(true);
+    window.addEventListener("varnito:analytics-consent-banner-open", handleBannerOpen);
+
+    return () => {
+      window.removeEventListener("varnito:analytics-consent-banner-open", handleBannerOpen);
+    };
   }, []);
 
-  if (consent === null) {
+  if (!isBannerVisible) {
     return null;
   }
 
   const persistConsent = (granted: boolean) => {
     setAnalyticsConsentCookie(granted);
     setConsent(granted);
+    setIsBannerVisible(false);
     window.dispatchEvent(new CustomEvent("varnito:analytics-consent", { detail: { granted } }));
   };
+
+  const copy = getBannerCopy(consent, isUs);
 
   if (consent) {
     return (
       <div style={bannerStyle}>
         <div style={rowStyle}>
           <div>
-            <strong>Analytics aktiviert.</strong> Sie können die Auswertung jederzeit widerrufen.
+            <strong>{copy.title}</strong> {copy.description}
           </div>
           <div style={actionsStyle}>
             <button type="button" style={buttonStyle} onClick={() => persistConsent(false)}>
-              Analytics deaktivieren
+              {copy.revokeLabel}
             </button>
           </div>
         </div>
@@ -93,15 +143,13 @@ export function AnalyticsConsentBanner() {
   return (
     <div style={bannerStyle}>
       <div style={rowStyle}>
-        <div>
-          Wir verwenden Analytics nur mit Ihrer Einwilligung. Dadurch können wir Besucherwege und Produktnutzung verstehen.
-        </div>
+        <div>{copy.description}</div>
         <div style={actionsStyle}>
           <button type="button" style={buttonStyle} onClick={() => persistConsent(false)}>
-            Ablehnen
+            {copy.declineLabel}
           </button>
           <button type="button" style={primaryButtonStyle} onClick={() => persistConsent(true)}>
-            Akzeptieren
+            {copy.acceptLabel}
           </button>
         </div>
       </div>
