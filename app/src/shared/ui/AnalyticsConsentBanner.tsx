@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import {
   getAnalyticsConsentChoice,
+  hasHeyCatchConsent,
+  setHeyCatchConsentCookie,
   setAnalyticsConsentCookie,
 } from "@/features/analytics/posthog.shared";
 
@@ -66,7 +68,7 @@ const getBannerCopy = (consent: boolean | null, isUs: boolean) => {
     }
 
     return {
-      description: "We use analytics only with your consent so we can understand visitor journeys and product usage.",
+      description: "With your permission, PostHog and HeyCatch help us understand website visits, product usage and marketing performance. Data may be processed in the United States. You can decline or withdraw consent at any time. See our Privacy Policy for details.",
       declineLabel: "Decline",
       acceptLabel: "Accept",
     };
@@ -94,7 +96,12 @@ export function AnalyticsConsentBanner() {
 
   useEffect(() => {
     const updateConsent = () => {
-      const nextConsent = getAnalyticsConsentChoice();
+      const host = window.location.hostname;
+      const usMarket = host === "varnito.com" || host === "www.varnito.com" || host === "us.localhost";
+      const previousConsent = getAnalyticsConsentChoice();
+      const nextConsent = usMarket && previousConsent === true && !hasHeyCatchConsent()
+        ? null
+        : previousConsent;
       setConsent(nextConsent);
       setIsBannerVisible(nextConsent === null);
       setIsUs(window.location.hostname.endsWith("varnito.com") || window.location.hostname === "us.localhost");
@@ -116,6 +123,7 @@ export function AnalyticsConsentBanner() {
 
   const persistConsent = (granted: boolean) => {
     setAnalyticsConsentCookie(granted);
+    if (isUs) setHeyCatchConsentCookie(granted);
     setConsent(granted);
     setIsBannerVisible(false);
     window.dispatchEvent(new CustomEvent("varnito:analytics-consent", { detail: { granted } }));

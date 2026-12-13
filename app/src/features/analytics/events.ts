@@ -105,7 +105,7 @@ const persistAnalyticsEvent = async (input: TrackAnalyticsEventInput) => {
   });
 };
 
-const resolveVisitorIdForServerEvent = async (input: TrackAnalyticsEventInput) => {
+const resolveVisitorIdForServerEvent = async () => {
   try {
     const cookieStore = await cookies();
     const cookieHeader = cookieStore.get(ANALYTICS_VISITOR_ID_COOKIE_NAME)?.value ?? null;
@@ -122,7 +122,7 @@ export const trackAnalyticsEvent = async (input: TrackAnalyticsEventInput) => {
     return;
   }
 
-  const visitorId = await resolveVisitorIdForServerEvent(input);
+  const visitorId = await resolveVisitorIdForServerEvent();
 
   void captureServerPosthogEvent({
     eventName: input.eventName,

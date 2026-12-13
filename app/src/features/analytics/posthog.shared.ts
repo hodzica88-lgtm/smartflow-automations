@@ -117,3 +117,14 @@ export const openAnalyticsConsentBanner = () => {
 
   window.dispatchEvent(new CustomEvent("varnito:analytics-consent-banner-open"));
 };
+
+export const hasHeyCatchConsent = (): boolean =>
+  typeof document !== "undefined" &&
+  hasAnalyticsConsent() &&
+  parseCookieValue(document.cookie, "varnito_heycatch_consent_v1") === "1";
+
+export const setHeyCatchConsentCookie = (granted: boolean) => {
+  if (typeof document === "undefined") return;
+  const expiry = new Date(Date.now() + 365 * 86400000).toUTCString();
+  document.cookie = `varnito_heycatch_consent_v1=${granted ? "1" : "0"}; path=/; SameSite=Lax; expires=${expiry}`;
+};

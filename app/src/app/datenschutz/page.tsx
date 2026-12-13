@@ -47,7 +47,7 @@ export default async function DatenschutzPage() {
           <li>{isUs ? "Supabase for authentication, session handling, database storage, and server-side processing of Varnito data." : "Supabase für Authentifizierung, Sitzungsverwaltung, Datenspeicherung und serverseitige Verarbeitung von Varnito-Daten."}</li>
           <li>{isUs ? "Stripe for billing, checkout, and subscription management." : "Stripe für Billing, Checkout und Abonnementverwaltung."}</li>
           <li>{isUs ? "Brevo for transactional email delivery." : "Brevo für den Versand transaktionaler E-Mails."}</li>
-          <li>{isUs ? "PostHog for product analytics and conversion analysis when analytics consent is granted." : "PostHog für Produkt-Analytics und Konversionsanalyse, sofern eine Analytics-Einwilligung vorliegt."}</li>
+          <li>{isUs ? "PostHog for product analytics and conversion analysis. HeyCatch, Inc. (USA) for website and marketing analytics, including traffic attribution, page visits, interactions and browser identifiers, subject to analytics consent." : "PostHog für Produkt-Analytics und Konversionsanalyse, sofern eine Analytics-Einwilligung vorliegt."}</li>
           <li>{isUs ? "Self-hosted VPS environment with Docker containers for the website and deployment infrastructure." : "Selbst gehostete VPS-Umgebung mit Docker-Containern für die Website und die Bereitstellungsinfrastruktur."}</li>
           <li>{isUs ? "Expo / Apple Push Notification Service (APNs) for mobile push notifications in the iOS app." : "Expo / Apple Push Notification Service (APNs) für Mobile-Push-Benachrichtigungen in der iOS-App."}</li>
         </ul>
@@ -102,7 +102,7 @@ export default async function DatenschutzPage() {
         <h2 style={{ margin: 0, fontSize: 20 }}>{isUs ? "Cookies and tracking" : "Cookies und Tracking"}</h2>
         <p style={{ margin: 0, color: "var(--muted)", lineHeight: 1.7 }}>
           {isUs
-            ? "The current codebase does not show a third-party advertising tracking layer or cross-app marketing trackers. Operational data is kept minimal and is used only for account access, product usage, and service reliability. Where analytics consent is granted, PostHog may be used to measure product usage, activation, and conversion events. No analytics events are sent when consent is rejected or withdrawn."
+            ? "The current codebase does not show a third-party advertising tracking layer or cross-app marketing trackers. Operational data is kept minimal and is used only for account access, product usage, and service reliability. With analytics consent, PostHog measures product usage and conversions. On varnito.com, HeyCatch additionally provides website and marketing analytics. HeyCatch acts as a data processor under its Data Processing Addendum. Data may be processed in the United States. Consent can be withdrawn at any time. Further information: https://heycatch.ai/privacy and https://heycatch.ai/dpa. No analytics events are sent when consent is rejected or withdrawn."
             : "Im aktuellen Codebestand sind keine Drittanbieter-Tracking- oder Werbe-Tracker erkennbar. Betriebsdaten werden bewusst minimal gehalten und ausschließlich für Kontozugriff, Produktnutzung und Service-Stabilität verwendet. Wenn eine Analytics-Einwilligung vorliegt, kann PostHog zur Messung von Produktnutzung, Aktivierung und Conversion-Ereignissen eingesetzt werden. Bei Ablehnung oder Widerruf der Einwilligung werden keine weiteren Analytics-Ereignisse übertragen."}
         </p>
       </section>
