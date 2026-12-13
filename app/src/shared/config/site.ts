@@ -24,6 +24,19 @@ export const SEO_INDEXABLE_PAGES = [
   "/registrierung",
 ] as const;
 
+export const VARNITO_ORGANIZATION = {
+  name: "VARNITO",
+  legalName: LEGAL_ENTITY_NAME,
+  url: "https://varnito.com",
+  logo: "https://varnito.com/varnito-gold-emblem.png",
+  sameAs: [
+    "https://www.instagram.com/varnitoofficial/",
+    "https://www.facebook.com/profile.php?id=61597331798559",
+    "https://www.youtube.com/@varnitoofficial",
+    "https://www.reddit.com/user/varnitoofficial/",
+  ] as const,
+} as const;
+
 export const PUBLIC_PAGES = SEO_INDEXABLE_PAGES;
 
 export const LEGAL_LINKS = [

@@ -6,9 +6,33 @@ import { getRequestMarket } from "@/shared/i18n/request";
 import LegalFooter from "@/shared/ui/LegalFooter";
 import VarnitoLogo from "@/shared/ui/VarnitoLogo";
 
-export const metadata: Metadata = {
-  title: "Partner program | Varnito",
-  description: "Recommend Varnito to your clients and earn recurring commissions.",
+export const generateMetadata = async (): Promise<Metadata> => {
+  const { config, market } = await getRequestMarket();
+
+  if (market !== "us") {
+    return {
+      title: "Partner program | Varnito",
+      description: "Recommend Varnito to your clients and earn recurring commissions.",
+    };
+  }
+
+  const title = "Become a Partner";
+  const description =
+    "Recommend Varnito to your clients and earn recurring commissions for qualifying referrals that remain active and paying.";
+  const url = `${config.siteUrl}/partner`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "website",
+      title: `${title} | Varnito`,
+      description,
+      url,
+      images: ["/varnito-gold-emblem.png"],
+    },
+  };
 };
 
 export default async function PartnerPage() {

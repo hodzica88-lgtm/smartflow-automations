@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 
-import { SITE_NAME } from "@/shared/config/site";
+import { SITE_NAME, VARNITO_ORGANIZATION } from "@/shared/config/site";
 import { getMarketCopy } from "@/shared/i18n/copy";
 import { getRequestMarket } from "@/shared/i18n/request";
 import { AnalyticsConsentBanner } from "@/shared/ui/AnalyticsConsentBanner";
@@ -12,6 +12,12 @@ import "./globals.css";
 export const generateMetadata = async (): Promise<Metadata> => {
   const { config } = await getRequestMarket();
   const copy = getMarketCopy(config.code);
+  const socialImage = {
+    url: "/varnito-gold-emblem.png",
+    width: 512,
+    height: 512,
+    alt: "Varnito",
+  };
 
   return {
     metadataBase: new URL(config.siteUrl),
@@ -37,11 +43,13 @@ export const generateMetadata = async (): Promise<Metadata> => {
       title: SITE_NAME,
       description: copy.siteDescription,
       url: config.siteUrl,
+      ...(config.code === "us" ? { images: [socialImage] } : {}),
     },
     twitter: {
       card: "summary_large_image",
       title: SITE_NAME,
       description: copy.siteDescription,
+      ...(config.code === "us" ? { images: [socialImage.url] } : {}),
     },
   };
 };
@@ -62,6 +70,19 @@ export default async function RootLayout({
   return (
     <html lang={config.language}>
       <body>
+        {market === "us" ? (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                "@id": "https://varnito.com/#organization",
+                ...VARNITO_ORGANIZATION,
+              }),
+            }}
+          />
+        ) : null}
         <PostHogProvider>
           {children}
           <AnalyticsConsentBanner />

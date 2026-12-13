@@ -21,21 +21,23 @@ export const generateMetadata = async (): Promise<Metadata> => {
   const copy = getMarketCopy(config.code);
 
   return {
-    title: copy.landing.metadataTitle,
+    title: config.code === "us" ? copy.landing.heroTitle : copy.landing.metadataTitle,
     description: copy.landing.siteDescription,
     alternates: {
       canonical: config.siteUrl,
     },
     openGraph: {
       type: "website",
-      title: SITE_NAME,
+      title: config.code === "us" ? copy.landing.heroTitle : SITE_NAME,
       description: copy.landing.siteDescription,
       url: config.siteUrl,
+      ...(config.code === "us" ? { images: ["/varnito-gold-emblem.png"] } : {}),
     },
     twitter: {
       card: "summary_large_image",
-      title: SITE_NAME,
+      title: config.code === "us" ? copy.landing.heroTitle : SITE_NAME,
       description: copy.landing.siteDescription,
+      ...(config.code === "us" ? { images: ["/varnito-gold-emblem.png"] } : {}),
     },
   };
 };
