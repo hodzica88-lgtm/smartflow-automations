@@ -12,20 +12,30 @@ const baseArticle = {
   slug: "hello",
   title: "Hello",
   content_html: "<p>Hi</p>",
-  status: "published",
-  approved: true,
+  published: "2026-12-14",
   language: "en",
 };
 
 describe("HeyCatch article filtering", () => {
-  it("accepts approved, published English articles", () => {
+  it("accepts valid published English articles from the real API shape", () => {
     expect(normalizeHeyCatchArticle(baseArticle)?.language).toBe("en");
+    expect(normalizeHeyCatchArticle({
+      ...baseArticle,
+      meta_description: "Helpful advice",
+      hero_image_url: "https://img.example.com/1.png",
+      jsonLd: { "@context": "https://schema.org" },
+    })?.coverImageUrl).toBe("https://img.example.com/1.png");
+    expect(normalizeHeyCatchArticle({
+      ...baseArticle,
+      published: "2026-12-14",
+      content_html: "<p>Hi</p>",
+    })?.excerpt).toBe("");
   });
 
-  it("rejects unapproved, unpublished and non-English articles", () => {
-    expect(normalizeHeyCatchArticle({ ...baseArticle, approved: false, status: "published" })).toBeNull();
+  it("rejects unapproved, unpublished and non-English articles with actual API values", () => {
+    expect(normalizeHeyCatchArticle({ ...baseArticle, published: "" })).toBeNull();
     expect(normalizeHeyCatchArticle({ ...baseArticle, status: "draft", approved: true })).toBeNull();
-    expect(normalizeHeyCatchArticle({ ...baseArticle, status: "approved" })).toBeNull();
+    expect(normalizeHeyCatchArticle({ ...baseArticle, status: "rejected" })).toBeNull();
     expect(normalizeHeyCatchArticle({ ...baseArticle, language: "de" })).toBeNull();
     expect(normalizeHeyCatchArticle({ ...baseArticle, language: undefined })).toBeNull();
   });

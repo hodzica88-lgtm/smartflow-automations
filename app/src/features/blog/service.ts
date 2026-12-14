@@ -21,6 +21,18 @@ const firstDefined = (...values: Array<string | undefined>) => {
 
 const pickString = (...values: Array<string | undefined>) => firstDefined(...values);
 
+const asOptionalString = (value: unknown) => {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+
+  if (typeof value === "string") {
+    return value.trim() || undefined;
+  }
+
+  return String(value).trim() || undefined;
+};
+
 const pickBoolean = (value: unknown) => {
   if (typeof value === "boolean") {
     return value;
@@ -66,10 +78,52 @@ const normalizeJsonLd = (value: unknown): Record<string, unknown> | undefined =>
 const isEnglishLanguage = (value: unknown) =>
   typeof value === "string" && /^en([-_][a-z]{2})?$/i.test(value.trim());
 
+const hasValidPublicationDate = (value: unknown) => {
+  if (value === null || value === undefined) {
+    return false;
+  }
+
+  const text = typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
+  if (!text || text.toLowerCase() === "false" || text === "0") {
+    return false;
+  }
+
+  const date = new Date(text);
+  return !Number.isNaN(date.getTime());
+};
+
+const isExplicitlyRejected = (value: unknown) => {
+  if (value === undefined || value === null || value === false) {
+    return false;
+  }
+
+  if (typeof value === "boolean") {
+    return !value;
+  }
+
+  const normalized = String(value).trim().toLowerCase();
+  return [
+    "rejected",
+    "declined",
+    "denied",
+    "draft",
+    "unpublished",
+    "archived",
+    "pending",
+    "not approved",
+    "not-approved",
+    "not_approved",
+    "not published",
+    "not-published",
+    "not_published",
+  ].includes(normalized);
+};
+
 export const normalizeHeyCatchArticle = (rawArticle: HeyCatchArticleApiShape): BlogArticle | null => {
   const slug = pickString(rawArticle.slug, rawArticle.seo?.title, rawArticle.title);
   const title = pickString(rawArticle.title, rawArticle.seo?.title, rawArticle.slug);
   const excerpt = pickString(
+    rawArticle.meta_description,
     rawArticle.excerpt,
     rawArticle.summary,
     rawArticle.description,
@@ -78,41 +132,51 @@ export const normalizeHeyCatchArticle = (rawArticle: HeyCatchArticleApiShape): B
   const contentHtml = pickString(
     rawArticle.content_html,
     rawArticle.contentHtml,
+    rawArticle.content_markdown,
   );
 
   if (!slug || !title || !contentHtml) {
     return null;
   }
 
-  const isApproved =
-    pickBoolean(rawArticle.approved) ||
-    pickBoolean(rawArticle.is_approved) ||
-    pickBoolean(rawArticle.isApproved) ||
-    rawArticle.approval_status === "approved" ||
-    rawArticle.approvalStatus === "approved" ||
-    rawArticle.review_status === "approved" ||
-    rawArticle.reviewStatus === "approved" ||
-    (typeof rawArticle.approval_status === "string" && rawArticle.approval_status.toLowerCase() === "published") ||
-    (typeof rawArticle.review_status === "string" && rawArticle.review_status.toLowerCase() === "published") ||
-    (typeof rawArticle.status === "string" && (rawArticle.status.toLowerCase() === "approved" || rawArticle.status.toLowerCase() === "published" || rawArticle.status.toLowerCase() === "live"));
+  const publicationDate = asOptionalString(
+    rawArticle.published_at ?? rawArticle.publishedAt ?? rawArticle.published ?? rawArticle.updated_at ?? rawArticle.updated,
+  );
 
   const isPublished =
+    hasValidPublicationDate(publicationDate) ||
     pickBoolean(rawArticle.published) ||
     pickBoolean(rawArticle.is_published) ||
     rawArticle.status === "published" ||
     rawArticle.status === "live";
 
-  // An explicit "not approved" flag always wins over a published status.
-  const isExplicitlyUnapproved = [rawArticle.approved, rawArticle.is_approved, rawArticle.isApproved].some(
-    (flag) => flag !== undefined && flag !== null && !pickBoolean(flag),
-  );
+  const isApproved =
+    ![
+      rawArticle.approved,
+      rawArticle.is_approved,
+      rawArticle.isApproved,
+      rawArticle.approval_status,
+      rawArticle.approvalStatus,
+      rawArticle.review_status,
+      rawArticle.reviewStatus,
+      rawArticle.status,
+    ].some((value) => isExplicitlyRejected(value)) &&
+    (pickBoolean(rawArticle.approved) ||
+      pickBoolean(rawArticle.is_approved) ||
+      pickBoolean(rawArticle.isApproved) ||
+      rawArticle.approval_status === "approved" ||
+      rawArticle.approvalStatus === "approved" ||
+      rawArticle.review_status === "approved" ||
+      rawArticle.reviewStatus === "approved" ||
+      (typeof rawArticle.status === "string" && (rawArticle.status.toLowerCase() === "approved" || rawArticle.status.toLowerCase() === "published" || rawArticle.status.toLowerCase() === "live")) ||
+      hasValidPublicationDate(publicationDate));
 
-  if (!isPublished || !isApproved || isExplicitlyUnapproved || !isEnglishLanguage(rawArticle.language)) {
+  if (!isPublished || !isApproved || !isEnglishLanguage(rawArticle.language)) {
     return null;
   }
 
-  const updatedAt = pickString(rawArticle.updated, rawArticle.updated_at, rawArticle.published_at, rawArticle.created_at);
-  const publishedAt = pickString(rawArticle.published_at, rawArticle.publishedAt, rawArticle.updated, rawArticle.updated_at);
+  const updatedAt = asOptionalString(rawArticle.updated ?? rawArticle.updated_at ?? rawArticle.published_at ?? rawArticle.created_at);
+  const publishedAt = asOptionalString(rawArticle.published_at ?? rawArticle.publishedAt ?? rawArticle.published ?? rawArticle.updated ?? rawArticle.updated_at);
 
   return {
     id: pickString(rawArticle.id, slug) ?? slug,
@@ -121,6 +185,7 @@ export const normalizeHeyCatchArticle = (rawArticle: HeyCatchArticleApiShape): B
     excerpt: excerpt ?? "",
     contentHtml,
     coverImageUrl: pickString(
+      rawArticle.hero_image_url,
       rawArticle.cover_image_url,
       rawArticle.coverImageUrl,
       rawArticle.featured_image,
@@ -306,29 +371,52 @@ const loadPublishedArticlesFromApi = async (): Promise<BlogArticle[] | null> => 
     return null;
   }
 
-  const url = new URL(`${HEYCATCH_API_BASE}/articles`);
-  url.searchParams.set("key", apiKey);
-  url.searchParams.set("limit", "50");
-  url.searchParams.set("offset", "0");
+  const overviewUrl = new URL(`${HEYCATCH_API_BASE}/articles`);
+  overviewUrl.searchParams.set("key", apiKey);
+  overviewUrl.searchParams.set("limit", "50");
+  overviewUrl.searchParams.set("offset", "0");
 
-  const payload = await fetchHeyCatchJson<unknown>(url.toString());
-  if (payload === null) {
+  const overviewPayload = await fetchHeyCatchJson<unknown>(overviewUrl.toString());
+  if (overviewPayload === null) {
     return null;
+  }
+
+  const overviewArticles = mapApiCollection(overviewPayload);
+  const resolvedArticles: BlogArticle[] = [];
+
+  for (const overviewArticle of overviewArticles) {
+    const slug = pickString(overviewArticle.slug, overviewArticle.title);
+    if (!slug) {
+      continue;
+    }
+
+    const detailUrl = new URL(`${HEYCATCH_API_BASE}/articles/${encodeURIComponent(slug)}`);
+    detailUrl.searchParams.set("key", apiKey);
+    const detailPayload = await fetchHeyCatchJson<unknown>(detailUrl.toString());
+
+    if (!detailPayload || typeof detailPayload !== "object") {
+      throw new Error(`HeyCatch detail request failed for article slug: ${slug}`);
+    }
+
+    const normalized = normalizeHeyCatchArticle({
+      ...overviewArticle,
+      ...(detailPayload as Record<string, unknown>),
+    } as HeyCatchArticleApiShape);
+
+    if (normalized) {
+      resolvedArticles.push(normalized);
+    }
   }
 
   return Array.from(
     new Map(
-      mapApiCollection(payload)
-        .map((article) => normalizeHeyCatchArticle(article))
-        .filter((article): article is BlogArticle => Boolean(article))
-        .map((article) => [article.slug, article] as const),
+      resolvedArticles.map((article) => [article.slug, article] as const),
     ).values(),
   ).sort((left, right) => {
     const leftTime = new Date(left.publishedAt ?? left.updatedAt ?? 0).getTime();
     const rightTime = new Date(right.publishedAt ?? right.updatedAt ?? 0).getTime();
     return rightTime - leftTime;
   });
-
 };
 
 export const fetchPublishedBlogArticles = async (): Promise<BlogArticle[]> => {
@@ -357,20 +445,16 @@ export const fetchBlogArticleBySlug = async (slug: string): Promise<BlogArticle 
     return null;
   }
 
-  const url = new URL(`${HEYCATCH_API_BASE}/articles/${encodeURIComponent(slug)}`);
-  url.searchParams.set("key", apiKey);
+  const detailUrl = new URL(`${HEYCATCH_API_BASE}/articles/${encodeURIComponent(slug)}`);
+  detailUrl.searchParams.set("key", apiKey);
 
-  const payload = await fetchHeyCatchJson<unknown>(url.toString());
+  const payload = await fetchHeyCatchJson<unknown>(detailUrl.toString());
   if (!payload || typeof payload !== "object") {
     return null;
   }
 
   const normalized = normalizeHeyCatchArticle(payload as HeyCatchArticleApiShape);
   if (!normalized) {
-    return null;
-  }
-
-  if (!normalized.isPublished) {
     return null;
   }
 
