@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { createSupabaseServiceRoleClient } from "@/shared/lib/supabase/server";
+
 vi.mock("server-only", () => ({}));
 vi.mock("@/shared/lib/supabase/server", () => ({ createSupabaseServiceRoleClient: vi.fn() }));
 vi.mock("@/shared/config/env", () => ({ loadServerEnv: vi.fn(() => ({})) }));
 
 import { buildTableOfContents, decorateHeadingsWithIds, sanitizeBlogHtml } from "./render";
-import { normalizeHeyCatchArticle } from "./service";
+import { normalizeHeyCatchArticle, syncBlogArticlesToStore } from "./service";
 
 const baseArticle = {
   id: "a1",
@@ -38,6 +40,39 @@ describe("HeyCatch article filtering", () => {
     expect(normalizeHeyCatchArticle({ ...baseArticle, status: "rejected" })).toBeNull();
     expect(normalizeHeyCatchArticle({ ...baseArticle, language: "de" })).toBeNull();
     expect(normalizeHeyCatchArticle({ ...baseArticle, language: undefined })).toBeNull();
+  });
+
+  it("stores a valid synced article from overview and nested detail payload", async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    vi.mocked(createSupabaseServiceRoleClient).mockReturnValue({
+      from: () => ({ upsert }),
+    } as unknown as ReturnType<typeof createSupabaseServiceRoleClient>);
+
+    await syncBlogArticlesToStore([
+      {
+        id: "a1",
+        slug: "hello",
+        title: "Hello",
+        excerpt: "Helpful advice",
+        contentHtml: "<p>Hi</p>",
+        publishedAt: "2026-12-14",
+        updatedAt: "2026-12-14",
+        coverImageUrl: "https://img.example.com/1.png",
+        language: "en",
+        isPublished: true,
+      },
+    ]);
+
+    expect(upsert).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          slug: "hello",
+          language: "en",
+          is_published: true,
+        }),
+      ]),
+      { onConflict: "slug" },
+    );
   });
 });
 

@@ -7,7 +7,6 @@ import { sanitizeJsonLdValue } from "./render";
 import type { BlogArticle, HeyCatchArticleApiShape } from "./types";
 
 const HEYCATCH_API_BASE = "https://api.heycatch.ai/v1";
-const HEYCATCH_CACHE_SECONDS = 300;
 
 const firstDefined = (...values: Array<string | undefined>) => {
   for (const value of values) {
@@ -140,7 +139,7 @@ export const normalizeHeyCatchArticle = (rawArticle: HeyCatchArticleApiShape): B
   }
 
   const publicationDate = asOptionalString(
-    rawArticle.published_at ?? rawArticle.publishedAt ?? rawArticle.published ?? rawArticle.updated_at ?? rawArticle.updated,
+    rawArticle.published_at ?? rawArticle.publishedAt ?? (typeof rawArticle.published === "string" ? rawArticle.published : undefined),
   );
 
   const isPublished =
@@ -150,17 +149,19 @@ export const normalizeHeyCatchArticle = (rawArticle: HeyCatchArticleApiShape): B
     rawArticle.status === "published" ||
     rawArticle.status === "live";
 
+  const isExplicitlyUnapproved = [
+    rawArticle.approved,
+    rawArticle.is_approved,
+    rawArticle.isApproved,
+    rawArticle.approval_status,
+    rawArticle.approvalStatus,
+    rawArticle.review_status,
+    rawArticle.reviewStatus,
+    rawArticle.status,
+  ].some((value) => isExplicitlyRejected(value));
+
   const isApproved =
-    ![
-      rawArticle.approved,
-      rawArticle.is_approved,
-      rawArticle.isApproved,
-      rawArticle.approval_status,
-      rawArticle.approvalStatus,
-      rawArticle.review_status,
-      rawArticle.reviewStatus,
-      rawArticle.status,
-    ].some((value) => isExplicitlyRejected(value)) &&
+    !isExplicitlyUnapproved &&
     (pickBoolean(rawArticle.approved) ||
       pickBoolean(rawArticle.is_approved) ||
       pickBoolean(rawArticle.isApproved) ||
@@ -176,7 +177,7 @@ export const normalizeHeyCatchArticle = (rawArticle: HeyCatchArticleApiShape): B
   }
 
   const updatedAt = asOptionalString(rawArticle.updated ?? rawArticle.updated_at ?? rawArticle.published_at ?? rawArticle.created_at);
-  const publishedAt = asOptionalString(rawArticle.published_at ?? rawArticle.publishedAt ?? rawArticle.published ?? rawArticle.updated ?? rawArticle.updated_at);
+  const publishedAt = asOptionalString(rawArticle.published_at ?? rawArticle.publishedAt ?? (typeof rawArticle.published === "string" ? rawArticle.published : undefined));
 
   return {
     id: pickString(rawArticle.id, slug) ?? slug,
@@ -222,9 +223,7 @@ const fetchHeyCatchJson = async <T>(url: string): Promise<T | null> => {
         Accept: "application/json",
       },
       signal: controller.signal,
-      next: {
-        revalidate: HEYCATCH_CACHE_SECONDS,
-      },
+        cache: "no-store",
     });
 
     if (!response.ok) {
@@ -398,9 +397,10 @@ const loadPublishedArticlesFromApi = async (): Promise<BlogArticle[] | null> => 
       throw new Error(`HeyCatch detail request failed for article slug: ${slug}`);
     }
 
+    const detailRecord = (detailPayload as Record<string, unknown>).article;
     const normalized = normalizeHeyCatchArticle({
       ...overviewArticle,
-      ...(detailPayload as Record<string, unknown>),
+      ...(detailRecord && typeof detailRecord === "object" ? (detailRecord as Record<string, unknown>) : {}),
     } as HeyCatchArticleApiShape);
 
     if (normalized) {
@@ -453,7 +453,10 @@ export const fetchBlogArticleBySlug = async (slug: string): Promise<BlogArticle 
     return null;
   }
 
-  const normalized = normalizeHeyCatchArticle(payload as HeyCatchArticleApiShape);
+  const detailArticle = (payload as Record<string, unknown>).article;
+  const normalized = normalizeHeyCatchArticle(
+    (detailArticle && typeof detailArticle === "object" ? detailArticle : payload) as HeyCatchArticleApiShape,
+  );
   if (!normalized) {
     return null;
   }
