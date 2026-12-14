@@ -95,6 +95,11 @@ export default async function Home({
       <header className={styles.topBar}>
         <VarnitoLogo subtitle={market === "us" ? "Lead Operating System" : "Lead-Betriebssystem"} />
         <div className={styles.topActions}>
+          {market === "us" ? (
+            <Link className={styles.secondaryButton} href="/blog">
+              Blog
+            </Link>
+          ) : null}
           <Link className={styles.secondaryButton} href="/partner">
             {market === "us" ? "Become a partner" : "Partner werden"}
           </Link>

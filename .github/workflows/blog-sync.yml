@@ -1,0 +1,42 @@
+name: Blog sync
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Scheduled workflows only run from the default branch (main); this file must be merged there.
+    - cron: "0 2 * * *"
+
+permissions: {}
+
+jobs:
+  sync-blog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Sync approved published blog articles
+        env:
+          INTERNAL_API_SECRET: ${{ secrets.INTERNAL_API_SECRET }}
+          BLOG_SYNC_URL: ${{ vars.BLOG_SYNC_URL || 'https://varnito.com' }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$INTERNAL_API_SECRET" ]]; then
+            echo "INTERNAL_API_SECRET is not configured for the blog sync workflow."
+            exit 1
+          fi
+
+          URL="$BLOG_SYNC_URL/api/internal/blog/sync"
+          RESPONSE=$(curl --silent --show-error --max-time 30 \
+            --header "x-internal-api-secret: $INTERNAL_API_SECRET" \
+            --output /tmp/blog-sync-response.json \
+            --write-out "%{http_code}" \
+            "$URL")
+
+          if [[ "$RESPONSE" != "200" ]]; then
+            echo "Blog sync failed with HTTP $RESPONSE"
+            cat /tmp/blog-sync-response.json
+            exit 1
+          fi
+
+          printf '%s\n' "Blog sync succeeded: $(cat /tmp/blog-sync-response.json)"

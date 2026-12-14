@@ -4,6 +4,14 @@ const state = vi.hoisted(() => ({
   market: "de" as "de" | "us",
 }));
 
+vi.mock("@/features/blog/service", () => ({
+  getPublicBlogArticles: vi.fn(async () => []),
+  getStoredPublicBlogArticles: vi.fn(async () => []),
+  fetchPublishedBlogArticles: vi.fn(async () => []),
+  fetchBlogArticleBySlug: vi.fn(async () => null),
+  syncPublishedBlogArticles: vi.fn(async () => []),
+}));
+
 vi.mock("@/shared/i18n/request", () => ({
   getRequestMarket: async () => {
     if (state.market === "us") {

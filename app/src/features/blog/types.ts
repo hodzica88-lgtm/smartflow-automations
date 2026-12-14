@@ -1,0 +1,55 @@
+export type BlogArticle = {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  contentHtml: string;
+  coverImageUrl?: string;
+  authorName?: string;
+  publishedAt?: string;
+  updatedAt?: string;
+  canonicalUrl?: string;
+  readTimeMinutes?: number;
+  language?: string;
+  jsonLd?: Record<string, unknown>;
+  sourceUrl?: string;
+  isPublished: boolean;
+};
+
+export type HeyCatchArticleApiShape = {
+  id?: string;
+  slug?: string;
+  title?: string;
+  summary?: string;
+  excerpt?: string;
+  description?: string;
+  content_html?: string;
+  contentHtml?: string;
+  published?: boolean;
+  is_published?: boolean;
+  status?: string;
+  updated?: string;
+  updated_at?: string;
+  published_at?: string;
+  publishedAt?: string;
+  created_at?: string;
+  read_time?: number;
+  readTime?: number;
+  read_time_minutes?: number;
+  cover_image_url?: string;
+  coverImageUrl?: string;
+  featured_image?: string;
+  author?: string | { name?: string };
+  author_name?: string;
+  canonical_url?: string;
+  canonicalUrl?: string;
+  language?: string;
+  jsonLd?: Record<string, unknown> | null;
+  json_ld?: Record<string, unknown> | null;
+  url?: string;
+  seo?: {
+    title?: string;
+    description?: string;
+  };
+  [key: string]: unknown;
+};

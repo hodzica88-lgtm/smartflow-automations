@@ -8,6 +8,9 @@ export default async function LegalFooter() {
   const { market, config } = await getRequestMarket();
   const copy = getMarketCopy(market);
   const legalLinks = [
+    ...(market === "us"
+      ? [{ href: "/blog", label: "Blog" } as const]
+      : []),
     { href: "/partner", label: market === "us" ? "Partner" : "Partner" },
     { href: "/impressum", label: copy.shared.legalLinks.imprint },
     { href: "/datenschutz", label: copy.shared.legalLinks.privacy },

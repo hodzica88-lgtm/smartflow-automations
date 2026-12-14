@@ -14,13 +14,16 @@ const DISALLOWED_PATHS = [
 ] as const;
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
-  const { config } = await getRequestMarket();
+  const { config, market } = await getRequestMarket();
+  const allow = market === "us"
+    ? ["/", "/blog", "/partner", "/impressum", "/datenschutz", "/agb", "/widerruf", "/kontakt", "/registrierung"]
+    : ["/", "/partner", "/impressum", "/datenschutz", "/agb", "/widerruf", "/kontakt", "/registrierung"];
 
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/partner", "/impressum", "/datenschutz", "/agb", "/widerruf", "/kontakt", "/registrierung"],
+        allow,
         disallow: [...DISALLOWED_PATHS],
       },
     ],

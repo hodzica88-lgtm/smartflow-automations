@@ -12,6 +12,7 @@ type ServerEnv = PublicEnv & {
   brevoApiKey?: string;
   brevoSenderEmail?: string;
   brevoSenderName?: string;
+  heycatchApiKey?: string;
   openAiApiKey?: string;
   openAiModel?: string;
   supportEmail?: string;
@@ -147,6 +148,7 @@ export const loadServerEnv = (): ServerEnv => {
     brevoApiKey: getOptionalEnv("BREVO_API_KEY"),
     brevoSenderEmail: getOptionalEnv("BREVO_SENDER_EMAIL"),
     brevoSenderName: getOptionalEnv("BREVO_SENDER_NAME"),
+    heycatchApiKey: getOptionalEnv("HEYCATCH_API_KEY"),
     openAiApiKey: getOptionalEnv("OPENAI_API_KEY"),
     openAiModel: getOptionalEnv("OPENAI_MODEL"),
     supportEmail: getOptionalEnv("SUPPORT_EMAIL"),
