@@ -90,6 +90,7 @@ export type UserCompanyContext = {
   role: string | null;
   teamStatus: string | null;
   isOwner: boolean;
+  isPrimaryOwner: boolean;
   hasAppAccess: boolean;
   accessState: CompanyAccessState;
   billingStatus: string | null;
@@ -138,6 +139,7 @@ const buildCompanyContext = ({
   role,
   teamStatus,
   isOwner,
+  isPrimaryOwner,
   billingStatus,
   hasAppAccess,
   accessState,
@@ -146,6 +148,7 @@ const buildCompanyContext = ({
   role: string | null;
   teamStatus: string | null;
   isOwner: boolean;
+  isPrimaryOwner: boolean;
   billingStatus: string | null;
   hasAppAccess: boolean;
   accessState?: CompanyAccessState | null;
@@ -154,6 +157,7 @@ const buildCompanyContext = ({
   role,
   teamStatus,
   isOwner,
+  isPrimaryOwner,
   hasAppAccess,
   accessState: accessState ?? "blocked-access",
   billingStatus,
@@ -222,6 +226,7 @@ export const fetchCurrentCompanyContext = async (): Promise<UserCompanyContext |
     role: string | null;
     teamStatus: string | null;
     isOwner: boolean;
+    isPrimaryOwner: boolean;
     hasAppAccess: boolean;
     accessState: CompanyAccessState;
     billingStatus: string | null;
@@ -232,6 +237,7 @@ export const fetchCurrentCompanyContext = async (): Promise<UserCompanyContext |
     role: response.role,
     teamStatus: response.teamStatus,
     isOwner: response.isOwner,
+    isPrimaryOwner: response.isPrimaryOwner,
     billingStatus: response.billingStatus,
     hasAppAccess: response.hasAppAccess,
     accessState: response.accessState,
@@ -373,3 +379,59 @@ export const fetchTeamUsers = async () => {
     status: row.team_status === "active" ? "Aktiv" : "Ausstehend",
   }));
 };
+
+export type OwnerPeriod = "today" | "7d" | "30d" | "month" | "all";
+
+export type OwnerDashboardData = {
+  period: OwnerPeriod;
+  overview: {
+    registeredCompanies: number;
+    activeTrials: number;
+    expiredTrials: number;
+    payingCustomers: number;
+    activeSubscriptions: number;
+    canceledSubscriptions: number;
+    mrrMinor: { eur: number; usd: number };
+    collectedPaymentsMinor: { eur: number; usd: number };
+    newRegistrations: number;
+    trialToPayingConversion: number | null;
+  };
+  customers: Array<{
+    id: string;
+    name: string;
+    website: string | null;
+    contactEmail: string;
+    market: "de" | "us" | "unknown";
+    registeredAt: string;
+    accountStatus: string;
+    trialStartedAt: string | null;
+    trialEndsAt: string | null;
+    remainingTrialDays: number | null;
+    subscriptionStatus: string;
+    paymentStatus: string;
+    lastActivityAt: string;
+    isCanceled: boolean;
+  }>;
+  analytics: {
+    available: boolean;
+    period: OwnerPeriod;
+    visitorCount: number | null;
+    pageViews: number | null;
+    demoCalls: number | null;
+    registrationsStarted: number | null;
+    registrationsCompleted: number | null;
+    trialsStarted: number | null;
+    checkoutCalls: number | null;
+    successfulSubscriptions: number | null;
+    visitorSources: null;
+  };
+  dataSources: {
+    supabase: "available";
+    stripe: "available" | "unavailable";
+    posthog: "unavailable";
+    heycatch: "unavailable";
+  };
+};
+
+export const fetchOwnerDashboard = async (period: OwnerPeriod): Promise<OwnerDashboardData> =>
+  fetchJsonFromAppApi<OwnerDashboardData>(`/api/mobile/owner/dashboard?period=${period}`);

@@ -1,18 +1,20 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View, type RefreshControlProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type ScreenShellProps = {
   children: ReactNode;
   padding?: number;
+  refreshControl?: RefreshControlProps;
 };
 
-export const ScreenShell = ({ children, padding = 20 }: ScreenShellProps) => (
+export const ScreenShell = ({ children, padding = 20, refreshControl }: ScreenShellProps) => (
   <SafeAreaView style={styles.safeArea} edges={['top']}>
     <ScrollView
       bounces={false}
       contentContainerStyle={[styles.content, { paddingHorizontal: padding, paddingTop: 8, paddingBottom: 24 }]}
       showsVerticalScrollIndicator={false}
+      refreshControl={refreshControl ? <RefreshControl {...refreshControl} /> : undefined}
     >
       {children}
     </ScrollView>

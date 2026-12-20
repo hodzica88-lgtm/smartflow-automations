@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   getUser: vi.fn(), company: vi.fn(), billing: vi.fn(), operator: vi.fn(),
+  primaryOwner: vi.fn(),
   from: vi.fn(), eq: vi.fn(), select: vi.fn(), update: vi.fn(), insert: vi.fn(),
   maybeSingle: vi.fn(),
 }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { getUser: m.getUser } }) }));
 vi.mock("@/shared/config/env", () => ({ publicEnv: { supabaseUrl: "https://example.supabase.co", supabaseAnonKey: "test-key" } }));
 vi.mock("@/features/auth/redirects", () => ({ isOperatorUser: m.operator }));
+vi.mock("@/features/auth/primary-account", () => ({ isPrimaryOwnerOperatorAccount: m.primaryOwner }));
 vi.mock("@/features/onboarding/company", () => ({ getUserCompanyState: m.company }));
 vi.mock("@/features/billing/service", () => ({ getCompanyBillingSnapshot: m.billing }));
 vi.mock("@/shared/lib/supabase/server", () => ({ createSupabaseServiceRoleClient: () => ({ from: m.from }) }));
@@ -17,6 +19,7 @@ import { GET as dashboard } from "./dashboard/route";
 import { GET as notifications } from "./notifications/route";
 import { GET as team } from "./team/route";
 import { POST as push, DELETE as unpush } from "./push/route";
+import { GET as ownerDashboard } from "./owner/dashboard/route";
 
 const userId = "user-a";
 const companyId = "company-a";
@@ -32,6 +35,7 @@ beforeEach(() => {
   m.company.mockResolvedValue({ companyId, role: "owner", teamStatus: "active", isOwner: true });
   m.billing.mockResolvedValue({ hasAppAccess: true, status: "trialing" });
   m.operator.mockReturnValue(false);
+  m.primaryOwner.mockReturnValue(false);
   const query = {
     select: m.select, eq: m.eq, is: vi.fn(), in: vi.fn(), order: vi.fn(), limit: vi.fn(),
     maybeSingle: m.maybeSingle, update: m.update, insert: m.insert,
@@ -85,6 +89,12 @@ describe("Mobile access boundary (mocked dependencies, no production data)", () 
     m.company.mockResolvedValue({ companyId: null, role: null, teamStatus: null, isOwner: false });
     expect(await (await context(get())).json()).toMatchObject({ accessState: "platform-owner", companyId: null });
     for (const route of dataRoutes) expect((await route(get())).status).toBe(403);
+    expect(m.from).not.toHaveBeenCalled();
+  });
+  it("denies the owner dashboard API to normal customer accounts", async () => {
+    m.operator.mockReturnValue(false);
+    m.primaryOwner.mockReturnValue(false);
+    expect((await ownerDashboard(get())).status).toBe(403);
     expect(m.from).not.toHaveBeenCalled();
   });
   it("refuses registration of a device token owned by another user or company", async () => {

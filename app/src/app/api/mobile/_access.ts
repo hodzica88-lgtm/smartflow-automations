@@ -1,4 +1,5 @@
 import { isOperatorUser } from "@/features/auth/redirects";
+import { isPrimaryOwnerOperatorAccount } from "@/features/auth/primary-account";
 import { getCompanyBillingSnapshot } from "@/features/billing/service";
 import { getUserCompanyState } from "@/features/onboarding/company";
 import { publicEnv } from "@/shared/config/env";
@@ -17,6 +18,7 @@ export type MobileAccessContext = {
   role: string | null;
   teamStatus: string | null;
   isOwner: boolean;
+  isPrimaryOwner: boolean;
   hasAppAccess: boolean;
   accessState: MobileAccessState;
   billingStatus: string | null;
@@ -84,6 +86,7 @@ export const getMobileCompanyAccess = async (request: Request) => {
       role: companyState.role,
       teamStatus: companyState.teamStatus,
       isOwner: isCompanyOwner,
+      isPrimaryOwner: isPrimaryOwnerOperatorAccount(user.email),
       hasAppAccess,
       accessState,
       billingStatus: billing?.status ?? null,
