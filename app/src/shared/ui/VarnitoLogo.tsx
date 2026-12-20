@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import styles from "./VarnitoLogo.module.css";
@@ -11,7 +12,7 @@ export default function VarnitoLogo({ href = "/", subtitle }: VarnitoLogoProps) 
   return (
     <Link className={styles.logo} href={href}>
       <span className={styles.mark} aria-hidden="true">
-        <img src="/varnito-gold-emblem.png" alt="Varnito" />
+        <Image src="/varnito-gold-emblem.png" alt="Varnito" width={2172} height={724} unoptimized />
       </span>
       {subtitle ? <span className={styles.muted}>{subtitle}</span> : null}
     </Link>

@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { declineAnalyticsConsent } from "./helpers/analytics-consent";
+
 const openPublicHelp = async (page: Page, market: "de" | "us") => {
+  await declineAnalyticsConsent(page);
   const launcher = page.getByRole("button", {
     name: market === "de" ? "Website-Hilfe öffnen" : "Open website help",
     exact: true,

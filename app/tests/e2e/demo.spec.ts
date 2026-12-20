@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { declineAnalyticsConsent } from "./helpers/analytics-consent";
+
+const gotoDemo = async (page: Page, path: string) => {
+  await page.goto(path);
+  await declineAnalyticsConsent(page);
+};
+
 const closeTourIfVisible = async (page: Page) => {
   const closeButton = page.getByRole("button", { name: /Ueberspringen|Skip/i });
   if (await closeButton.isVisible()) {
@@ -15,7 +22,7 @@ test.describe("DE demo", () => {
   });
 
   test("renders german market content and company", async ({ page }) => {
-    await page.goto("/demo/dashboard");
+    await gotoDemo(page, "/demo/dashboard");
     await closeTourIfVisible(page);
 
     await expect(page).toHaveURL(/\/demo\/dashboard/);
@@ -25,7 +32,7 @@ test.describe("DE demo", () => {
   });
 
   test("keeps CTA links on .de domain", async ({ page }) => {
-    await page.goto("/demo/dashboard");
+    await gotoDemo(page, "/demo/dashboard");
 
     await expect(page.getByRole("link", { name: "Jetzt kostenlos starten" }).first()).toHaveAttribute(
       "href",
@@ -34,7 +41,7 @@ test.describe("DE demo", () => {
   });
 
   test("guide gives german answer and can navigate to team", async ({ page }) => {
-    await page.goto("/demo/dashboard");
+    await gotoDemo(page, "/demo/dashboard");
     await closeTourIfVisible(page);
 
     await page.getByRole("button", { name: "Zeig mir das Team." }).click();
@@ -44,7 +51,7 @@ test.describe("DE demo", () => {
   });
 
   test("guide returns constrained safety response for unrelated topics", async ({ page }) => {
-    await page.goto("/demo/dashboard");
+    await gotoDemo(page, "/demo/dashboard");
     await closeTourIfVisible(page);
 
     await page.getByPlaceholder("Frage zu Varnito stellen...").fill("Wie wird das Wetter morgen?");
@@ -62,7 +69,7 @@ test.describe("US demo", () => {
   });
 
   test("renders english market content and company", async ({ page }) => {
-    await page.goto("/demo/dashboard");
+    await gotoDemo(page, "/demo/dashboard");
 
     await expect(page).toHaveURL(/\/demo\/dashboard/);
     await expect(page.getByText("Demo mode - changes are not saved.")).toBeVisible();
@@ -72,7 +79,7 @@ test.describe("US demo", () => {
   });
 
   test("keeps CTA links on .com domain", async ({ page }) => {
-    await page.goto("/demo/dashboard");
+    await gotoDemo(page, "/demo/dashboard");
 
     await expect(page.getByRole("link", { name: "Start your 30-day free trial" }).first()).toHaveAttribute(
       "href",
@@ -81,7 +88,7 @@ test.describe("US demo", () => {
   });
 
   test("guide opens, closes, answers english and navigates to billing", async ({ page }) => {
-    await page.goto("/demo/dashboard");
+    await gotoDemo(page, "/demo/dashboard");
     await closeTourIfVisible(page);
 
     const openGuideButton = page.getByRole("button", { name: /Varnito Guide - Open guide/i });
@@ -95,7 +102,7 @@ test.describe("US demo", () => {
   });
 
   test("guide safety response in english", async ({ page }) => {
-    await page.goto("/demo/dashboard");
+    await gotoDemo(page, "/demo/dashboard");
     await closeTourIfVisible(page);
 
     await page.getByPlaceholder("Ask about Varnito...").fill("Who won the world cup?");
@@ -106,7 +113,7 @@ test.describe("US demo", () => {
 });
 
 test("demo is publicly accessible without login", async ({ page }) => {
-  await page.goto("/demo/dashboard");
+  await gotoDemo(page, "/demo/dashboard");
   await expect(page).not.toHaveURL(/\/login/);
 });
 
@@ -114,18 +121,20 @@ test("guide can navigate to leads, team, billing and dashboard", async ({ page }
   await page.context().setExtraHTTPHeaders({
     "x-forwarded-host": "varnito.com",
   });
-  await page.goto("/demo/dashboard");
+  await gotoDemo(page, "/demo/dashboard");
   await closeTourIfVisible(page);
 
   await page.getByRole("button", { name: "Show me the team." }).click();
   await expect(page).toHaveURL(/\/demo\/team\?highlight=team/);
 
-  await page.goto("/demo/billing?highlight=billing");
+  await gotoDemo(page, "/demo/billing?highlight=billing");
   await expect(page).toHaveURL(/\/demo\/billing\?highlight=billing/);
 
   await page.getByPlaceholder("Ask about Varnito...").fill("What does the dashboard show?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page).toHaveURL(/\/demo\/dashboard\?highlight=dashboard/);
+  await declineAnalyticsConsent(page);
+  await closeTourIfVisible(page);
 
   await page.getByPlaceholder("Ask about Varnito...").fill("How does lead management work?");
   await page.getByRole("button", { name: "Send" }).click();
@@ -148,7 +157,7 @@ test("demo interactions do not perform write API calls", async ({ page }) => {
   await page.context().setExtraHTTPHeaders({
     "x-forwarded-host": "varnito.de",
   });
-  await page.goto("/demo/leads");
+  await gotoDemo(page, "/demo/leads");
   await closeTourIfVisible(page);
 
   await page.locator("select").first().selectOption("successful");
@@ -161,7 +170,7 @@ test("reload resets simulated changes", async ({ page }) => {
   await page.context().setExtraHTTPHeaders({
     "x-forwarded-host": "varnito.de",
   });
-  await page.goto("/demo/leads");
+  await gotoDemo(page, "/demo/leads");
   await closeTourIfVisible(page);
 
   const firstStatusSelect = page.locator("main select").first();

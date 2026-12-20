@@ -1,5 +1,9 @@
 import * as psl from "psl";
 
+import type { createSupabaseServiceRoleClient } from "@/shared/lib/supabase/server";
+
+type ServiceRoleSupabaseClient = ReturnType<typeof createSupabaseServiceRoleClient>;
+
 export type CompanyDomainNormalization = {
   normalized: string | null;
   registrableDomain: string | null;
@@ -73,7 +77,7 @@ export const checkCompanyTrialDomainUsage = async ({
   supabase,
   domain,
 }: {
-  supabase: { from: (table: string) => any };
+  supabase: ServiceRoleSupabaseClient;
   domain: string;
 }) => {
   const normalized = normalizeCompanyDomain(domain);
@@ -102,7 +106,7 @@ export const reserveCompanyTrialDomain = async ({
   market,
   website,
 }: {
-  supabase: { from: (table: string) => any };
+  supabase: ServiceRoleSupabaseClient;
   companyId: string;
   market: "de" | "us";
   website: string;
