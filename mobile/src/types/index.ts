@@ -53,12 +53,14 @@ export type OwnerDashboard = {
     registeredCompanies: number;
     activeTrials: number;
     expiredTrials: number;
-    payingCustomers: number;
-    activeSubscriptions: number;
+    payingCustomers: number | null;
+    activeSubscriptions: number | null;
     canceledSubscriptions: number;
-    mrrMinor: { eur: number; usd: number };
-    collectedPaymentsMinor: { eur: number; usd: number };
+    mrrMinor: { eur: number; usd: number } | null;
+    grossPaymentsMinor: { eur: number; usd: number } | null;
+    netRevenueMinor: { eur: number; usd: number } | null;
     newRegistrations: number;
+    trialToPayingCohortSize: number;
     trialToPayingConversion: number | null;
   };
   customers: OwnerCustomer[];

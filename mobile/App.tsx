@@ -18,6 +18,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { AppTabs, type AppTab } from "@/components/AppTabs";
 import { Card, ScreenShell } from "@/components/ScreenShell";
+import { OwnerDashboard } from "@/components/OwnerDashboard";
 import { StatusPill } from "@/components/StatusPill";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { getCopy, type AppLanguage } from "@/lib/i18n";
@@ -28,6 +29,7 @@ import {
   fetchDashboardLeads,
   fetchTeamUsers,
   getCompanyAccessErrorMessage,
+  getCurrentSession,
   sendPasswordResetLink,
   signInWithEmail,
   signOut,
@@ -397,6 +399,10 @@ const SettingsScreen = ({ language, onToggleLanguage, onSignOut }: { language: A
 
 const AppContent = () => {
   const { session, loading, error: sessionError } = useAuthSession();
+  const sessionUserId = session?.user?.id ?? null;
+  const sessionUserKey = session
+    ? `${session.user.id}:${session.user.email?.trim().toLowerCase() ?? ""}`
+    : null;
   const logoutInProgress = useRef(false);
   const [activeTab, setActiveTab] = useState<AppTab>("dashboard");
   const [language, setLanguage] = useState<AppLanguage>("en");
@@ -410,6 +416,8 @@ const AppContent = () => {
   const [companyAccessError, setCompanyAccessError] = useState<string | null>(null);
   const [companyAccessState, setCompanyAccessState] = useState<CompanyAccessState | null>(null);
   const [currentCompanyId, setCurrentCompanyId] = useState<string | null>(null);
+  const [contextUserKey, setContextUserKey] = useState<string | null>(null);
+  const [isPrimaryOwner, setIsPrimaryOwner] = useState(false);
 
   const getStatusCopy = (state: CompanyAccessState | null) => {
     switch (state) {
@@ -443,14 +451,22 @@ const AppContent = () => {
 
 
   useEffect(() => {
-    if (!session) {
+    if (!sessionUserId || !sessionUserKey) {
       setCompanyAccessError(null);
       setCompanyAccessState(null);
       setCurrentCompanyId(null);
+      setContextUserKey(null);
+      setIsPrimaryOwner(false);
       return;
     }
 
     let cancelled = false;
+    // Hide the previous account's dashboard until the new session context is verified.
+    setCompanyAccessError(null);
+    setCompanyAccessState(null);
+    setCurrentCompanyId(null);
+    setContextUserKey(null);
+    setIsPrimaryOwner(false);
     const evaluateCompanyContext = async () => {
       try {
         const companyContext = await fetchCurrentCompanyContext();
@@ -459,6 +475,8 @@ const AppContent = () => {
 
         setCompanyAccessState(nextState);
         setCurrentCompanyId(companyContext?.companyId ?? null);
+        setIsPrimaryOwner(companyContext?.isPrimaryOwner ?? false);
+        setContextUserKey(sessionUserKey);
 
         if (nextState === "blocked-access") {
           setCompanyAccessError(getAccessErrorCopy(nextState) ?? getCompanyAccessErrorMessage(new Error("blocked-access"), language));
@@ -467,9 +485,9 @@ const AppContent = () => {
 
         setCompanyAccessError(null);
 
-        if (companyContext?.companyId && companyContext.hasAppAccess && companyContext.isOwner && session.user?.id && !cancelled && !logoutInProgress.current) {
+        if (companyContext?.companyId && companyContext.hasAppAccess && companyContext.isOwner && sessionUserId && !cancelled && !logoutInProgress.current) {
           void registerForPushNotifications({
-            userId: session.user.id,
+            userId: sessionUserId,
             companyId: companyContext.companyId,
           }).catch((error: unknown) => {
             if (!cancelled && !logoutInProgress.current) {
@@ -481,13 +499,14 @@ const AppContent = () => {
         if (cancelled || logoutInProgress.current) return;
         setCurrentCompanyId(null);
         setCompanyAccessState("technical-error");
+        setContextUserKey(sessionUserKey);
         setCompanyAccessError(getCompanyAccessErrorMessage(error, language));
       }
     };
 
     void evaluateCompanyContext();
     return () => { cancelled = true; };
-  }, [session]);
+  }, [sessionUserId, sessionUserKey]);
 
   useEffect(() => {
     let active = true;
@@ -530,6 +549,17 @@ const AppContent = () => {
     setSubmitting(true);
 
     try {
+      const currentSession = await getCurrentSession();
+      if (
+        currentSession?.user.id &&
+        currentSession.user.email?.trim().toLowerCase() !== email.trim().toLowerCase()
+      ) {
+        await clearStoredPushToken({
+          userId: currentSession.user.id,
+          companyId: currentSession.user.id === session?.user.id ? currentCompanyId : null,
+        });
+      }
+
       const { error } = await signInWithEmail(email.trim(), password);
 
       if (error) {
@@ -618,6 +648,19 @@ const AppContent = () => {
   // Platform operators are authenticated, but cannot read customer data without a tenant.
   const platformOwnerWithoutCompany = !loading && !sessionError && !!session &&
     companyAccessState === "platform-owner" && !currentCompanyId;
+
+  if (session && contextUserKey !== sessionUserKey) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#0f172a" />
+        <Text style={styles.loadingText}>{copy.appName}</Text>
+      </View>
+    );
+  }
+
+  if (isPrimaryOwner && companyAccessState === "platform-owner" && session) {
+    return <OwnerDashboard language={language} onSignOut={handleSignOut} />;
+  }
 
   if (platformOwnerWithoutCompany) {
     return (

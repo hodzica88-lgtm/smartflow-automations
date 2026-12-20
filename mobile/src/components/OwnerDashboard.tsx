@@ -1,38 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
-import { router } from "expo-router";
 
 import { Card, ScreenShell, Section } from "@/components/ScreenShell";
 import { StatusPill } from "@/components/StatusPill";
-import { useAuthSession } from "@/hooks/useAuthSession";
-import { getCopy } from "@/lib/i18n";
+import { getCopy, type AppLanguage } from "@/lib/i18n";
 import {
-  fetchCurrentCompanyContext,
   fetchOwnerDashboard,
-  signOut,
   type OwnerDashboardData,
   type OwnerPeriod,
 } from "@/lib/supabase";
 import type { OwnerCustomer } from "@/types";
 
-const formatMinor = (value: number, currency: "eur" | "usd") =>
-  new Intl.NumberFormat(currency === "eur" ? "de-DE" : "en-US", {
+const formatMinor = (value: number, currency: "eur" | "usd", language: AppLanguage) =>
+  new Intl.NumberFormat(language === "de" ? "de-DE" : "en-US", {
     style: "currency",
     currency: currency.toUpperCase(),
     maximumFractionDigits: 0,
   }).format(value / 100);
 
-const formatDate = (value: string | null) => {
+const formatDate = (value: string | null, language: AppLanguage) => {
   if (!value) return "-";
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleDateString("de-DE") : value;
+  return Number.isFinite(date.getTime()) ? date.toLocaleDateString(language === "de" ? "de-DE" : "en-US") : value;
 };
 
-export default function TabsIndex() {
-  const { session, loading: authLoading } = useAuthSession();
-  const copy = getCopy("de");
-  const [owner, setOwner] = useState(false);
-  const [contextLoading, setContextLoading] = useState(true);
+export const OwnerDashboard = ({
+  language,
+  onSignOut,
+}: {
+  language: AppLanguage;
+  onSignOut: () => void;
+}) => {
+  const copy = getCopy(language);
   const [ownerLoading, setOwnerLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,20 +39,6 @@ export default function TabsIndex() {
   const [dashboard, setDashboard] = useState<OwnerDashboardData | null>(null);
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (authLoading) return;
-    if (!session) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setContextLoading(false);
-      router.replace("/(auth)/login");
-      return;
-    }
-    void fetchCurrentCompanyContext()
-      .then((context) => setOwner(context?.accessState === "platform-owner" && context.isPrimaryOwner))
-      .catch(() => setOwner(false))
-      .finally(() => setContextLoading(false));
-  }, [authLoading, session]);
 
   const loadOwner = useCallback(async (selectedPeriod: OwnerPeriod, silent = false) => {
     if (!silent) setOwnerLoading(true);
@@ -70,8 +55,8 @@ export default function TabsIndex() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (owner) void loadOwner(period);
-  }, [owner, period, loadOwner]);
+    void loadOwner(period);
+  }, [period, loadOwner]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -88,33 +73,6 @@ export default function TabsIndex() {
     );
   }, [dashboard, search]);
 
-  if (authLoading || contextLoading) {
-    return (
-      <ScreenShell>
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", minHeight: 300 }}>
-          <ActivityIndicator />
-        </View>
-      </ScreenShell>
-    );
-  }
-
-  if (!owner) {
-    return (
-      <ScreenShell>
-        <Card>
-          <Text style={{ fontSize: 24, fontWeight: "900", color: "#0f172a", marginBottom: 8 }}>{copy.welcome}</Text>
-          <StatusPill label={copy.signedIn} tone="success" />
-          <Pressable
-            onPress={() => void signOut().then(() => router.replace("/(auth)/login"))}
-            style={{ marginTop: 18, alignSelf: "flex-start", backgroundColor: "#0f172a", borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12 }}
-          >
-            <Text style={{ color: "#fff", fontWeight: "800" }}>{copy.signOut}</Text>
-          </Pressable>
-        </Card>
-      </ScreenShell>
-    );
-  }
-
   const periods: [OwnerPeriod, string][] = [
     ["today", copy.ownerToday],
     ["7d", copy.owner7d],
@@ -127,8 +85,8 @@ export default function TabsIndex() {
     [copy.ownerRegistered, String(dashboard.overview.registeredCompanies)],
     [copy.ownerTrials, String(dashboard.overview.activeTrials)],
     [copy.ownerExpiredTrials, String(dashboard.overview.expiredTrials)],
-    [copy.ownerPaying, String(dashboard.overview.payingCustomers)],
-    [copy.ownerActiveSubscriptions, String(dashboard.overview.activeSubscriptions)],
+    [copy.ownerPaying, dashboard.overview.payingCustomers === null ? copy.ownerUnavailable : String(dashboard.overview.payingCustomers)],
+    [copy.ownerActiveSubscriptions, dashboard.overview.activeSubscriptions === null ? copy.ownerUnavailable : String(dashboard.overview.activeSubscriptions)],
     [copy.ownerCanceledSubscriptions, String(dashboard.overview.canceledSubscriptions)],
     [copy.ownerNewRegistrations, String(dashboard.overview.newRegistrations)],
   ] : [];
@@ -140,7 +98,7 @@ export default function TabsIndex() {
           <Text style={{ fontSize: 28, fontWeight: "900", color: "#0f172a" }}>{copy.ownerDashboard}</Text>
           <Text style={{ color: "#b45309", fontWeight: "700", marginTop: 2 }}>{copy.ownerReadOnly}</Text>
         </View>
-        <Pressable onPress={() => void signOut().then(() => router.replace("/(auth)/login"))}>
+        <Pressable onPress={() => void onSignOut()}>
           <Text style={{ color: "#64748b", fontWeight: "700" }}>{copy.signOut}</Text>
         </Pressable>
       </View>
@@ -172,26 +130,35 @@ export default function TabsIndex() {
             ))}
             <Card style={{ width: "47%" }}>
               <Text style={{ color: "#64748b", fontSize: 12 }}>{copy.ownerMrr}</Text>
-              {dashboard.dataSources.stripe === "available" ? (
+              {dashboard.overview.mrrMinor ? (
                 <View style={{ marginTop: 6, gap: 4 }}>
-                  <Text style={{ fontWeight: "900", color: "#0f172a" }}>EUR {formatMinor(dashboard.overview.mrrMinor.eur, "eur")}</Text>
-                  <Text style={{ fontWeight: "900", color: "#0f172a" }}>USD {formatMinor(dashboard.overview.mrrMinor.usd, "usd")}</Text>
+                  <Text style={{ fontWeight: "900", color: "#0f172a" }}>EUR {formatMinor(dashboard.overview.mrrMinor.eur, "eur", language)}</Text>
+                  <Text style={{ fontWeight: "900", color: "#0f172a" }}>USD {formatMinor(dashboard.overview.mrrMinor.usd, "usd", language)}</Text>
                 </View>
               ) : <Text style={{ marginTop: 6, color: "#b45309", fontWeight: "800" }}>{copy.ownerUnavailable}</Text>}
             </Card>
             <Card style={{ width: "47%" }}>
               <Text style={{ color: "#64748b", fontSize: 12 }}>{copy.ownerCollected}</Text>
-              {dashboard.dataSources.stripe === "available" ? (
+              {dashboard.overview.grossPaymentsMinor && dashboard.overview.netRevenueMinor ? (
                 <View style={{ marginTop: 6, gap: 4 }}>
-                  <Text style={{ fontWeight: "900", color: "#0f172a" }}>EUR {formatMinor(dashboard.overview.collectedPaymentsMinor.eur, "eur")}</Text>
-                  <Text style={{ fontWeight: "900", color: "#0f172a" }}>USD {formatMinor(dashboard.overview.collectedPaymentsMinor.usd, "usd")}</Text>
+                  <Text style={{ color: "#64748b", fontSize: 11 }}>{copy.ownerGrossPayments}</Text>
+                  <Text style={{ fontWeight: "900", color: "#0f172a" }}>EUR {formatMinor(dashboard.overview.grossPaymentsMinor.eur, "eur", language)}</Text>
+                  <Text style={{ fontWeight: "900", color: "#0f172a" }}>USD {formatMinor(dashboard.overview.grossPaymentsMinor.usd, "usd", language)}</Text>
+                  <Text style={{ color: "#64748b", fontSize: 11, marginTop: 5 }}>{copy.ownerNetRevenue}</Text>
+                  <Text style={{ fontWeight: "900", color: "#0f172a" }}>EUR {formatMinor(dashboard.overview.netRevenueMinor.eur, "eur", language)}</Text>
+                  <Text style={{ fontWeight: "900", color: "#0f172a" }}>USD {formatMinor(dashboard.overview.netRevenueMinor.usd, "usd", language)}</Text>
                 </View>
               ) : <Text style={{ marginTop: 6, color: "#b45309", fontWeight: "800" }}>{copy.ownerUnavailable}</Text>}
             </Card>
             <Card style={{ width: "47%" }}>
               <Text style={{ color: "#64748b", fontSize: 12 }}>{copy.ownerConversion}</Text>
               <Text style={{ color: "#0f172a", fontSize: 24, fontWeight: "900", marginTop: 6 }}>
-                {dashboard.overview.trialToPayingConversion === null ? "-" : `${dashboard.overview.trialToPayingConversion}%`}
+                {dashboard.overview.trialToPayingConversion === null
+                  ? copy.ownerUnavailable
+                  : `${dashboard.overview.trialToPayingConversion}%`}
+              </Text>
+              <Text style={{ color: "#64748b", fontSize: 12, marginTop: 3 }}>
+                {dashboard.overview.trialToPayingCohortSize} {copy.ownerTrialCohort}
               </Text>
             </Card>
           </View>
@@ -222,14 +189,14 @@ export default function TabsIndex() {
                   <View style={{ marginTop: 14, gap: 6, borderTopWidth: 1, borderTopColor: "#edf1f7", paddingTop: 12 }}>
                     <Detail label={copy.ownerWebsite} value={customer.website ?? "-"} />
                     <Detail label={copy.ownerMarket} value={customer.market.toUpperCase()} />
-                    <Detail label={copy.ownerRegisteredAt} value={formatDate(customer.registeredAt)} />
+                    <Detail label={copy.ownerRegisteredAt} value={formatDate(customer.registeredAt, language)} />
                     <Detail label={copy.ownerAccountStatus} value={customer.accountStatus} />
-                    <Detail label={copy.ownerTrialStart} value={formatDate(customer.trialStartedAt)} />
-                    <Detail label={copy.ownerTrialEnd} value={formatDate(customer.trialEndsAt)} />
+                    <Detail label={copy.ownerTrialStart} value={formatDate(customer.trialStartedAt, language)} />
+                    <Detail label={copy.ownerTrialEnd} value={formatDate(customer.trialEndsAt, language)} />
                     <Detail label={copy.ownerTrialRemaining} value={customer.remainingTrialDays === null ? "-" : `${customer.remainingTrialDays}`} />
                     <Detail label={copy.ownerSubscriptionStatus} value={customer.subscriptionStatus} />
                     <Detail label={copy.ownerPaymentStatus} value={customer.paymentStatus} />
-                    <Detail label={copy.ownerLastActivity} value={formatDate(customer.lastActivityAt)} />
+                    <Detail label={copy.ownerLastActivity} value={formatDate(customer.lastActivityAt, language)} />
                   </View>
                 ) : null}
               </Card>
@@ -252,7 +219,7 @@ export default function TabsIndex() {
                 <Card key={String(label)} style={{ width: "47%" }}>
                   <Text style={{ color: "#64748b", fontSize: 12 }}>{String(label)}</Text>
                   <Text style={{ color: "#0f172a", fontSize: 22, fontWeight: "900", marginTop: 6 }}>
-                    {typeof value === "number" ? value : "-"}
+                    {typeof value === "number" ? value : copy.ownerUnavailable}
                   </Text>
                 </Card>
               ))}
@@ -268,7 +235,7 @@ export default function TabsIndex() {
       ) : null}
     </ScreenShell>
   );
-}
+};
 
 const Detail = ({ label, value }: { label: string; value: string }) => (
   <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
