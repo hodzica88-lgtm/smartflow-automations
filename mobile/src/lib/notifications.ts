@@ -81,7 +81,7 @@ export const registerForPushNotifications = (context?: PushRegistrationContext) 
   if (session?.user.id !== context.userId) return null;
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("default", {
-      name: "default", importance: Notifications.AndroidImportance.MAX,
+      name: "default", importance: 5,
       vibrationPattern: [0, 250, 250, 250], lightColor: "#1f6feb",
     });
   }
