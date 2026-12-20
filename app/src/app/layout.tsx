@@ -43,13 +43,13 @@ export const generateMetadata = async (): Promise<Metadata> => {
       title: SITE_NAME,
       description: copy.siteDescription,
       url: config.siteUrl,
-      ...(config.code === "us" ? { images: [socialImage] } : {}),
+      images: [socialImage],
     },
     twitter: {
       card: "summary_large_image",
       title: SITE_NAME,
       description: copy.siteDescription,
-      ...(config.code === "us" ? { images: [socialImage.url] } : {}),
+      images: [socialImage.url],
     },
   };
 };
@@ -70,19 +70,19 @@ export default async function RootLayout({
   return (
     <html lang={config.language}>
       <body>
-        {market === "us" ? (
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{
-              __html: JSON.stringify({
-                "@context": "https://schema.org",
-                "@type": "Organization",
-                "@id": "https://varnito.com/#organization",
-                ...VARNITO_ORGANIZATION,
-              }),
-            }}
-          />
-        ) : null}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "Organization",
+              "@id": `${config.siteUrl}/#organization`,
+              ...VARNITO_ORGANIZATION,
+              url: config.siteUrl,
+              logo: `${config.siteUrl}/varnito-gold-emblem.png`,
+            }),
+          }}
+        />
         <PostHogProvider>
           {children}
           <AnalyticsConsentBanner />

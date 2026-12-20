@@ -23,16 +23,17 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 
   return {
-    title: "Varnito Blog",
+    title: "Blog: Local Business Growth Insights",
     description: "Insights and practical playbooks for local service businesses, growth, operations, and customer acquisition.",
     alternates: {
       canonical: `${config.siteUrl}/blog`,
     },
     openGraph: {
-      title: "Varnito Blog",
+      title: "Varnito Blog: Local Business Growth Insights",
       description: "Insights and practical playbooks for local service businesses, growth, operations, and customer acquisition.",
       url: `${config.siteUrl}/blog`,
       type: "website",
+      images: [{ url: `${config.siteUrl}/varnito-gold-emblem.png`, alt: "Varnito" }],
     },
     twitter: {
       card: "summary_large_image",

@@ -10,12 +10,21 @@ export const generateMetadata = async (): Promise<Metadata> => {
   const isUs = market === "us";
 
   return {
-    title: isUs ? "Imprint | Varnito" : "Impressum | Varnito",
+    title: isUs ? "Imprint and Provider Details" : "Impressum und Anbieterinformationen",
     description: isUs
-      ? "Provider information and contact details for Varnito."
-      : "Anbieterkennzeichnung und Kontakt für Varnito.",
+      ? "Provider information and official contact details for Varnito, including the legal entity and responsible representative."
+      : "Anbieterkennzeichnung, verantwortliche Vertretung und zentrale Kontaktinformationen für Varnito.",
     alternates: { canonical: `${config.siteUrl}/impressum` },
     robots: { index: true, follow: true },
+    openGraph: {
+      type: "website",
+      title: isUs ? "Varnito Imprint" : "Varnito Impressum",
+      description: isUs
+        ? "Provider information and official contact details for Varnito, including the legal entity and responsible representative."
+        : "Anbieterkennzeichnung, verantwortliche Vertretung und zentrale Kontaktinformationen für Varnito.",
+      url: `${config.siteUrl}/impressum`,
+      images: [{ url: `${config.siteUrl}/varnito-gold-emblem.png`, alt: "Varnito" }],
+    },
   };
 };
 

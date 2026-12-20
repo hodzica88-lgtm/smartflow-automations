@@ -185,5 +185,17 @@ export const buildTableOfContents = (html: string) => {
   return toc;
 };
 
+export const getAbsoluteBlogImageUrl = (imageUrl: string | undefined, siteUrl: string) => {
+  if (!imageUrl) {
+    return `${siteUrl}/varnito-gold-emblem.png`;
+  }
+
+  try {
+    return new URL(imageUrl, `${siteUrl}/`).toString();
+  } catch {
+    return `${siteUrl}/varnito-gold-emblem.png`;
+  }
+};
+
 export const isRightToLeftLanguage = (language?: string) =>
   ["ar", "fa", "he", "ur"].includes((language ?? "").trim().toLowerCase());

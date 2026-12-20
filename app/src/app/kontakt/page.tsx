@@ -8,10 +8,17 @@ export const generateMetadata = async (): Promise<Metadata> => {
   const { config, market } = await getRequestMarket();
   const copy = getMarketCopy(market).shared.contact;
   return {
-    title: `${copy.title} | Varnito`,
+    title: market === "us" ? "Contact Varnito for Support" : "Varnito-Support kontaktieren",
     description: copy.lead,
     alternates: { canonical: `${config.siteUrl}/kontakt` },
     robots: { index: true, follow: true },
+    openGraph: {
+      type: "website",
+      title: `${copy.title} | Varnito`,
+      description: copy.lead,
+      url: `${config.siteUrl}/kontakt`,
+      images: [{ url: `${config.siteUrl}/varnito-gold-emblem.png`, alt: "Varnito" }],
+    },
   };
 };
 

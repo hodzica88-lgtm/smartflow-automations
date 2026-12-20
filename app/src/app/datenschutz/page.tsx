@@ -9,12 +9,21 @@ export const generateMetadata = async (): Promise<Metadata> => {
   const isUs = market === "us";
 
   return {
-    title: isUs ? "Privacy Policy | Varnito" : "Datenschutz | Varnito",
+    title: isUs ? "Privacy Policy and Data Processing" : "Datenschutzerklärung und Datenverarbeitung",
     description: isUs
-      ? "Privacy information on the services and processing used in Varnito."
-      : "Datenschutzhinweise zu den in Varnito eingesetzten Diensten und Verarbeitungen.",
+      ? "Privacy information about the Varnito website, iOS app, data processing purposes, service providers, and retention practices."
+      : "Datenschutzhinweise zu Website und iOS-App, eingesetzten Diensten, Datenverarbeitung und Speicherdauer bei Varnito.",
     alternates: { canonical: `${config.siteUrl}/datenschutz` },
     robots: { index: true, follow: true },
+    openGraph: {
+      type: "website",
+      title: isUs ? "Varnito Privacy Policy" : "Varnito Datenschutzerklärung",
+      description: isUs
+        ? "Privacy information about the Varnito website, iOS app, data processing purposes, service providers, and retention practices."
+        : "Datenschutzhinweise zu Website und iOS-App, eingesetzten Diensten, Datenverarbeitung und Speicherdauer bei Varnito.",
+      url: `${config.siteUrl}/datenschutz`,
+      images: [{ url: `${config.siteUrl}/varnito-gold-emblem.png`, alt: "Varnito" }],
+    },
   };
 };
 

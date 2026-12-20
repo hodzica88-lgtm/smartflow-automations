@@ -10,12 +10,21 @@ export const generateMetadata = async (): Promise<Metadata> => {
   const isUs = market === "us";
 
   return {
-    title: isUs ? "Terms of Service | Varnito" : "AGB | Varnito",
+    title: isUs ? "Terms of Service and Subscription Terms" : "AGB und Vertragliche Leistungsbedingungen",
     description: isUs
-      ? "Terms of service for the current Varnito business offering."
-      : "Allgemeine Geschäftsbedingungen für das aktuelle Varnito-Angebot.",
+      ? "Terms of service for the current Varnito business offering, including scope, subscription terms, service delivery, and cancellation."
+      : "Allgemeine Geschäftsbedingungen für das aktuelle Varnito-Angebot mit Leistungsumfang, Laufzeit, Abrechnung und Kündigung.",
     alternates: { canonical: `${config.siteUrl}/agb` },
     robots: { index: true, follow: true },
+    openGraph: {
+      type: "website",
+      title: isUs ? "Varnito Terms of Service" : "Varnito Allgemeine Geschäftsbedingungen",
+      description: isUs
+        ? "Terms of service for the current Varnito business offering, including scope, subscription terms, service delivery, and cancellation."
+        : "Allgemeine Geschäftsbedingungen für das aktuelle Varnito-Angebot mit Leistungsumfang, Laufzeit, Abrechnung und Kündigung.",
+      url: `${config.siteUrl}/agb`,
+      images: [{ url: `${config.siteUrl}/varnito-gold-emblem.png`, alt: "Varnito" }],
+    },
   };
 };
 

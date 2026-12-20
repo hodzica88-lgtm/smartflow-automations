@@ -17,9 +17,17 @@ export const generateMetadata = async (): Promise<Metadata> => {
   const copy = getMarketCopy(config.code).shared.auth;
 
   return {
-    title: `${copy.registrationTitle} | Varnito`,
+    title: config.code === "us" ? "Create Your Account for Local Businesses" : "Konto erstellen und einrichten",
+    description: copy.registrationLead,
     alternates: { canonical: `${config.siteUrl}/registrierung` },
     robots: { index: true, follow: true },
+    openGraph: {
+      type: "website",
+      title: `${copy.registrationTitle} | Varnito`,
+      description: copy.registrationLead,
+      url: `${config.siteUrl}/registrierung`,
+      images: [{ url: `${config.siteUrl}/varnito-gold-emblem.png`, alt: "Varnito" }],
+    },
   };
 };
 

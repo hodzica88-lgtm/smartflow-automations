@@ -184,6 +184,8 @@ export const normalizeHeyCatchArticle = (rawArticle: HeyCatchArticleApiShape): B
     slug,
     title: title.trim(),
     excerpt: excerpt ?? "",
+    seoTitle: asOptionalString(rawArticle.seo?.title),
+    seoDescription: asOptionalString(rawArticle.seo?.description),
     contentHtml,
     coverImageUrl: pickString(
       rawArticle.hero_image_url,

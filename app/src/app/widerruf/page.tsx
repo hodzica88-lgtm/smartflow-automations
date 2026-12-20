@@ -9,12 +9,21 @@ export const generateMetadata = async (): Promise<Metadata> => {
   const isUs = market === "us";
 
   return {
-    title: isUs ? "Cancellation Policy | Varnito" : "Widerruf | Varnito",
+    title: isUs ? "Cancellation Policy and Trial Terms" : "Widerrufsrecht und Kündigungsinformationen",
     description: isUs
-      ? "Notice on cancellation terms for the current Varnito B2B offering."
-      : "Hinweis zum Widerrufsrecht für das aktuelle B2B-Angebot von Varnito.",
+      ? "Cancellation information for the current Varnito B2B offering, its free trial, and separate voluntary subscription process."
+      : "Informationen zum Widerrufsrecht für das aktuelle Varnito-B2B-Angebot, die kostenlose Testphase und freiwillige Abonnements.",
     alternates: { canonical: `${config.siteUrl}/widerruf` },
     robots: { index: true, follow: true },
+    openGraph: {
+      type: "website",
+      title: isUs ? "Varnito Cancellation Policy" : "Varnito Widerrufsrecht",
+      description: isUs
+        ? "Cancellation information for the current Varnito B2B offering, its free trial, and separate voluntary subscription process."
+        : "Informationen zum Widerrufsrecht für das aktuelle Varnito-B2B-Angebot, die kostenlose Testphase und freiwillige Abonnements.",
+      url: `${config.siteUrl}/widerruf`,
+      images: [{ url: `${config.siteUrl}/varnito-gold-emblem.png`, alt: "Varnito" }],
+    },
   };
 };
 

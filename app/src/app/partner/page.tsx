@@ -11,12 +11,20 @@ export const generateMetadata = async (): Promise<Metadata> => {
 
   if (market !== "us") {
     return {
-      title: "Partner program | Varnito",
-      description: "Recommend Varnito to your clients and earn recurring commissions.",
+      title: "Partnerprogramm für lokale Dienstleister",
+      description: "Empfehlen Sie Varnito Ihren Kunden und erhalten Sie klare Informationen zum Partnerprogramm und wiederkehrenden Provisionen.",
+      alternates: { canonical: `${config.siteUrl}/partner` },
+      openGraph: {
+        type: "website",
+        title: "Varnito Partnerprogramm",
+        description: "Empfehlen Sie Varnito Ihren Kunden und erhalten Sie klare Informationen zum Partnerprogramm und wiederkehrenden Provisionen.",
+        url: `${config.siteUrl}/partner`,
+        images: [{ url: `${config.siteUrl}/varnito-gold-emblem.png`, alt: "Varnito" }],
+      },
     };
   }
 
-  const title = "Become a Partner";
+  const title = "Become a Varnito Partner";
   const description =
     "Recommend Varnito to your clients and earn recurring commissions for qualifying referrals that remain active and paying.";
   const url = `${config.siteUrl}/partner`;

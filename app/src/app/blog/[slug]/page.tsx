@@ -4,14 +4,39 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { fetchBlogArticleBySlug, getStoredPublicBlogArticleBySlug } from "@/features/blog/service";
-import { buildTableOfContents, decorateHeadingsWithIds, sanitizeBlogHtml } from "@/features/blog/render";
+import { fetchBlogArticleBySlug, getPublicBlogArticles, getStoredPublicBlogArticleBySlug } from "@/features/blog/service";
+import { buildTableOfContents, decorateHeadingsWithIds, getAbsoluteBlogImageUrl, sanitizeBlogHtml } from "@/features/blog/render";
 import { getRequestMarket } from "@/shared/i18n/request";
 import VarnitoLogo from "@/shared/ui/VarnitoLogo";
 
 import styles from "./page.module.css";
 
 export const revalidate = 300;
+
+const stripTitleBrand = (value: string) => value.replace(/\s*[|–-]\s*Varnito\s*$/i, "").trim();
+
+const toSeoTitle = (articleTitle: string, seoTitle?: string) => {
+  let base = stripTitleBrand(seoTitle?.trim() || articleTitle).trim();
+  if (base.length < 30) {
+    base = `${base}: Practical Guide for Local Businesses`;
+  }
+  return base.slice(0, 49).replace(/\s+\S*$/, "").trim();
+  return base;
+};
+
+const toMetaDescription = (excerpt: string, title: string) => {
+  const clean = excerpt.replace(/\s+/g, " ").trim();
+  const fallback = `Learn about ${title} in this practical Varnito guide for local service businesses.`;
+  const description = clean || fallback;
+  if (description.length <= 160) {
+    if (description.length >= 110) {
+      return description;
+    }
+    const extended = `${description} Find clear, practical guidance and useful context for local service businesses.`;
+    return extended.slice(0, 160).replace(/\s+\S*$/, "").trim();
+  }
+  return description.slice(0, 160).replace(/\s+\S*$/, "").trim();
+};
 
 export async function generateMetadata({
   params,
@@ -37,22 +62,27 @@ export async function generateMetadata({
     };
   }
 
-  const description = article.excerpt || "Read the latest Varnito article for practical growth insights.";
+  const description = toMetaDescription(article.seoDescription || article.excerpt, article.title);
+  const title = toSeoTitle(article.title, article.seoTitle);
+  const canonicalUrl = article.canonicalUrl
+    ? getAbsoluteBlogImageUrl(article.canonicalUrl, config.siteUrl)
+    : `${config.siteUrl}/blog/${article.slug}`;
+  const imageUrl = getAbsoluteBlogImageUrl(article.coverImageUrl, config.siteUrl);
 
   return {
-    title: article.title,
+    title,
     description,
     alternates: {
-      canonical: `${config.siteUrl}/blog/${article.slug}`,
+      canonical: canonicalUrl,
     },
     openGraph: {
-      title: article.title,
+      title: title,
       description,
-      url: `${config.siteUrl}/blog/${article.slug}`,
+      url: canonicalUrl,
       type: "article",
       publishedTime: article.publishedAt ?? undefined,
       authors: article.authorName ? [article.authorName] : ["Varnito"],
-      images: article.coverImageUrl ? [{ url: article.coverImageUrl, alt: article.title }] : undefined,
+      images: [{ url: imageUrl, alt: article.title }],
     },
     twitter: {
       card: "summary_large_image",
@@ -108,6 +138,10 @@ export default async function BlogArticlePage({
     mainEntityOfPage: `${config.siteUrl}/blog/${article.slug}`,
     url: `${config.siteUrl}/blog/${article.slug}`,
   };
+
+  const relatedArticles = (await getPublicBlogArticles())
+    .filter((candidate) => candidate.slug !== article.slug)
+    .slice(0, 3);
 
   return (
     <main className={styles.page}>
@@ -168,6 +202,22 @@ export default async function BlogArticlePage({
           className={styles.content}
           dangerouslySetInnerHTML={{ __html: contentHtml }}
         />
+
+        {relatedArticles.length > 0 ? (
+          <aside className={styles.related} aria-labelledby="related-articles">
+            <h2 id="related-articles">Related Varnito articles</h2>
+            <ul>
+              {relatedArticles.map((relatedArticle) => (
+                <li key={relatedArticle.slug}>
+                  <Link href={`/blog/${relatedArticle.slug}`}>
+                    {relatedArticle.title}
+                  </Link>
+                  {relatedArticle.excerpt ? <span>{relatedArticle.excerpt}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </aside>
+        ) : null}
       </article>
     </main>
   );

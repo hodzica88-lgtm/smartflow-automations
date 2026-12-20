@@ -6,7 +6,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/shared/lib/supabase/server", () => ({ createSupabaseServiceRoleClient: vi.fn() }));
 vi.mock("@/shared/config/env", () => ({ loadServerEnv: vi.fn(() => ({})) }));
 
-import { buildTableOfContents, decorateHeadingsWithIds, sanitizeBlogHtml } from "./render";
+import { buildTableOfContents, decorateHeadingsWithIds, getAbsoluteBlogImageUrl, sanitizeBlogHtml } from "./render";
 import { normalizeHeyCatchArticle, syncBlogArticlesToStore } from "./service";
 
 const baseArticle = {
@@ -77,6 +77,13 @@ describe("HeyCatch article filtering", () => {
 });
 
 describe("blog rendering helpers", () => {
+  it("creates absolute blog image URLs and preserves fallback branding", () => {
+    expect(getAbsoluteBlogImageUrl("/images/article.webp", "https://varnito.com"))
+      .toBe("https://varnito.com/images/article.webp");
+    expect(getAbsoluteBlogImageUrl(undefined, "https://varnito.com"))
+      .toBe("https://varnito.com/varnito-gold-emblem.png");
+  });
+
   it("sanitizes external HTML while preserving article structure", () => {
     const output = sanitizeBlogHtml(`
       <h2>Overview</h2>

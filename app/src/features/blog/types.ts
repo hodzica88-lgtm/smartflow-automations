@@ -3,6 +3,8 @@ export type BlogArticle = {
   slug: string;
   title: string;
   excerpt: string;
+  seoTitle?: string;
+  seoDescription?: string;
   contentHtml: string;
   coverImageUrl?: string;
   authorName?: string;
